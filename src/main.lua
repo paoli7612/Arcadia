@@ -27,6 +27,11 @@ local menu_items = {
     {label = "Nuova partita", action = "new"},
     {label = "Continua", action = "continue"}
 }
+local pause_index = 1
+local pause_items = {
+    {label = "Riprendi", action = "resume"},
+    {label = "Salva ed esci", action = "quit"}
+}
 
 --- Return the screen rectangle used by one main menu item.
 -- @param index number Menu item index.
@@ -133,6 +138,16 @@ local function draw_menu()
         boss.interface.draw_button(item.label, x, y, button_width, button_height, i == menu_index)
     end
 
+    -- keys of the game, in the free space on the left of the buttons
+    local hint_y = height / 2 + 95
+    for _, control in ipairs(boss.interface.controls) do
+        love.graphics.setColor(1, 0.95, 0.55)
+        love.graphics.print(control[1], 40, hint_y)
+        love.graphics.setColor(0.8, 0.8, 0.8)
+        love.graphics.print(control[2], 110, hint_y)
+        hint_y = hint_y + 20
+    end
+
     love.graphics.setColor(1, 1, 1)
 end
 
@@ -162,6 +177,20 @@ local function handle_menu_key(key)
         start_game(true)
     elseif key == "c" then
         start_game(false)
+    end
+end
+
+--- Handle keyboard input while the pause menu is open.
+-- @param key string Name of the pressed key.
+local function handle_pause_key(key)
+    if key == "up" or key == "down" then
+        pause_index = pause_index % #pause_items + 1
+    elseif key == "return" or key == "kpenter" then
+        if pause_items[pause_index].action == "resume" then
+            game_state = "game"
+        else
+            love.event.quit() -- love.quit saves the game
+        end
     end
 end
 
@@ -243,6 +272,9 @@ function love.update(dt)
         return
     end
 
+    -- a long frame (window dragged, slow pc) must not make sprites jump tiles
+    dt = math.min(dt, 1 / 30)
+
     boss.player.update(dt)
     boss.group.update(dt)
     boss.chat.update(dt)
@@ -262,11 +294,13 @@ function love.draw()
 
     boss.group.draw()
     boss.player.draw()
-    boss.interface.draw_hud(boss.player.inventory.attr)
+    boss.interface.draw_hud(boss.player.inventory.attr, boss.player.inventory.count_food())
     boss.chat.draw()
 
     if game_state == "gameover" then
         boss.interface.draw_game_over()
+    elseif game_state == "pause" then
+        boss.interface.draw_pause(pause_items, pause_index)
     end
 end
 
@@ -274,7 +308,7 @@ end
 -- Persists the current game state only after gameplay has started.
 function love.quit()
     -- a dead player is never saved: the last save stays the one to resume from
-    if game_started and game_state == "game" then
+    if game_started and game_state ~= "gameover" then
         Save(boss)
         print("saved")
     end
@@ -284,7 +318,8 @@ end
 -- Handles global commands, player commands, debug output, and dialog advance.
 --
 -- Current bindings:
--- * `escape`: quit the game.
+-- * `escape`: open or close the pause menu (quits from the main menu).
+-- * `f`: eat food to recover life.
 -- * `i`: toggle inventory.
 -- * `w`: shoot an arrow.
 -- * `e`: swing the sword at the tile in front of the player.
@@ -300,7 +335,20 @@ end
 -- @param key string Name of the pressed key.
 function love.keypressed(key)
     if key == "escape" then
-        love.event.quit()
+        if game_state == "game" then
+            game_state = "pause"
+            pause_index = 1
+        elseif game_state == "pause" then
+            game_state = "game"
+        else
+            love.event.quit()
+        end
+        return
+    end
+
+    if game_state == "pause" then
+        handle_pause_key(key)
+        return
     end
 
     if game_state == "menu" then
@@ -323,6 +371,9 @@ function love.keypressed(key)
     end
     if key == "e" then
         boss.player.attack()
+    end
+    if key == "f" then
+        boss.player.inventory.eat()
     end
     if boss.chat.activate then
         if key == "space" then

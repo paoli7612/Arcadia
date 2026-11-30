@@ -107,6 +107,8 @@ local function Enemy(boss, properties)
 			local attr = boss.player.inventory.attr
 			attr.add_exp(enemy.exp)
 			attr.add_money(enemy.money)
+			-- one enemy out of three drops something to eat
+			if love.math.random(3) == 1 then boss.player.add_food(properties.food or "A0001") end
 		end
 	end
 

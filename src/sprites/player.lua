@@ -27,7 +27,7 @@ function Player(boss)
 		iy = player.y * boss.grill.tile
 	end
 
-	local speed = math.floor(boss.grill.tile/8)
+	local speed = boss.grill.tile * 7.5 -- pixels per second
 	local moving = true
 
 	-- combat timers, in seconds
@@ -37,6 +37,11 @@ function Player(boss)
 	local SAFE_TIME = 0.8     -- invulnerability after a hit
 	local shot_timer, sword_timer, swing_timer, safe_timer = SHOT_TIME, SWORD_TIME, 0, 0
 	local sword = Sword(boss, "B0001")
+
+	-- life comes back slowly when no enemy has hit the player for a while
+	local REST_TIME = 5       -- seconds without hits before recovering
+	local REGEN_TIME = 1      -- seconds for each recovered life point
+	local rest_timer, regen_timer = 0, 0
 
 	-- starter bow
 	b = Bow(boss,"C0002")
@@ -75,6 +80,7 @@ function Player(boss)
 	function player.hurt(damage)
 		if safe_timer > 0 then return end
 		safe_timer = SAFE_TIME
+		rest_timer = 0
 		player.inventory.attr.add_life(-damage)
 	end
 
@@ -93,16 +99,27 @@ function Player(boss)
 		sword_timer = sword_timer + dt
 		swing_timer = math.max(0, swing_timer - dt)
 		safe_timer = math.max(0, safe_timer - dt)
+
+		rest_timer = rest_timer + dt
+		if rest_timer >= REST_TIME then
+			regen_timer = regen_timer + dt
+			if regen_timer >= REGEN_TIME then
+				regen_timer = 0
+				player.inventory.attr.add_life(1)
+			end
+		end
+
+		local step = speed * dt
 		if not boss.chat.activate then
 			if moving then
 				mx = player.x*boss.grill.tile
 				my = player.y*boss.grill.tile
-				if (math.abs(mx-ix) < speed) then ix = mx end
-				if (math.abs(my-iy) < speed) then iy = my end
-				if ix < mx then	ix = ix + speed
-				elseif ix > mx  then	ix = ix - speed
-				elseif iy < my then	iy = iy + speed
-				elseif iy > my then	iy = iy - speed
+				if (math.abs(mx-ix) < step) then ix = mx end
+				if (math.abs(my-iy) < step) then iy = my end
+				if ix < mx then	ix = ix + step
+				elseif ix > mx  then	ix = ix - step
+				elseif iy < my then	iy = iy + step
+				elseif iy > my then	iy = iy - step
 				else moving = false end
 			end
 			if not moving then move() end

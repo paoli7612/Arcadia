@@ -32,13 +32,25 @@ local function load_game(boss)
   local function player()
     if not catch("player") then return end
     local name_map = read()
+    local x = tonumber(read())
+    local y = tonumber(read())
+
+    -- a save made inside an empty map is unplayable: restart from the
+    -- initial position, keeping life, level and money
+    if not boss.maps.playable(name_map) then
+      local init = io.open("save/init/player.pia", "r")
+      if init then
+        name_map = init:read()
+        x = tonumber(init:read())
+        y = tonumber(init:read())
+        init:close()
+      end
+    end
+
     boss.audio.change_map(name_map)
     love.window.setTitle("The world of Arcadia")
     boss.group = boss.maps[name_map]
     boss.name_map = name_map
-
-    local x = tonumber(read())
-    local y = tonumber(read())
     boss.player.reset_coord(x,y)
 
     local attr = boss.player.inventory.attr

@@ -22,7 +22,7 @@ function Npc(boss,properties,name_map)
 	}
 	local ix = npc.x * grill.tile
 	local iy = npc.y * grill.tile
-	local speed = math.floor(grill.tile/11)
+	local speed = grill.tile * 5.5 -- pixels per second
 	npc.description = require("../descriptions/" .. properties.nickname)
 
 	function npc.draw()
@@ -122,12 +122,13 @@ function Npc(boss,properties,name_map)
 
 			mx = npc.x*grill.tile
 			my = npc.y*grill.tile
-			if (math.abs(mx-ix) < speed) then ix = mx end
-			if (math.abs(my-iy) < speed) then iy = my end
-			if ix < mx then	ix = ix + speed	end
-			if ix > mx then	ix = ix - speed	end
-			if iy < my then	iy = iy + speed	end
-			if iy > my then	iy = iy - speed	end
+			local step = speed * dt
+			if (math.abs(mx-ix) < step) then ix = mx end
+			if (math.abs(my-iy) < step) then iy = my end
+			if ix < mx then	ix = ix + step	end
+			if ix > mx then	ix = ix - step	end
+			if iy < my then	iy = iy + step	end
+			if iy > my then	iy = iy - step	end
 		end
 	end
 

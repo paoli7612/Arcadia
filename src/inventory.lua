@@ -31,6 +31,29 @@ local function Inventory(boss)
         table.remove(bag,i) return end end
   end
 
+  --- Count the food items in the bag.
+  function inventory.count_food()
+    local count = 0
+    for _,item in ipairs(bag) do
+      if item.kind == "food" then count = count + 1 end
+    end
+    return count
+  end
+
+  --- Eat the first food item of the bag to recover life.
+  -- @return boolean Whether something was eaten.
+  function inventory.eat()
+    if inventory.attr.life >= inventory.attr.life_max then return false end
+    for i,item in ipairs(bag) do
+      if item.kind == "food" then
+        table.remove(bag, i)
+        inventory.attr.add_life(item.heal)
+        return true
+      end
+    end
+    return false
+  end
+
   function inventory.show()
     show = not(show)
   end

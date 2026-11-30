@@ -1,7 +1,7 @@
 -- food.lua
 
 function Food(boss, code)
-  local food = {code = code}
+  local food = {code = code, kind = "food", heal = 30}
   local grill = boss.grill
   local spritesheet = boss.images["food"]
 

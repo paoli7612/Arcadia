@@ -9,7 +9,7 @@ function Arrow(boss, code, x, y, direction)
   local spritesheet = boss.images["arrow"]
 
   local grill = boss.grill
-  local speed = 20
+  local speed = grill.tile * 24 -- pixels per second
   local group = boss.group
 
   local ix = arrow.x * grill.tile
@@ -19,15 +19,16 @@ function Arrow(boss, code, x, y, direction)
     spritesheet.draw_image(ix,iy,spritesheet.quads[code][direction])
   end
 
-  function arrow.update()
+  function arrow.update(dt)
+    local step = speed * dt
 
     arrow.x = math.floor(ix/grill.tile)
     arrow.y = math.floor(iy/grill.tile)
 
-    if direction == "left" then ix = ix - speed end
-    if direction == "right" then ix = ix + speed end
-    if direction == "up" then iy = iy - speed end
-    if direction == "down" then iy = iy + speed end
+    if direction == "left" then ix = ix - step end
+    if direction == "right" then ix = ix + step end
+    if direction == "up" then iy = iy - step end
+    if direction == "down" then iy = iy + step end
   end
 
   return arrow

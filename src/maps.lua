@@ -19,6 +19,12 @@ function Maps(boss)
   local maps = {}
 
   function maps.change_map(door_prop)
+    -- a door towards a missing or empty map would trap the player in the dark
+    if not maps.playable(door_prop.dest) then
+      boss.chat.write("Passaggio bloccato", {"Una frana blocca il passaggio.", "Da qui non si passa."})
+      boss.chat.show()
+      return
+    end
     local new_map = door_prop.dest ~= boss.name_map
     boss.player.reset_coord(door_prop.dest_x, door_prop.dest_y)
     maps.use(door_prop.dest)
@@ -28,6 +34,12 @@ function Maps(boss)
       boss.group.respawn()
       Save(boss)
     end
+  end
+
+  -- A map can be entered only if it exists and has at least one floor tile.
+  function maps.playable(name)
+    local group = maps[name]
+    return type(group) == "table" and #group.drawable > 0
   end
 
   function maps.use(dest)

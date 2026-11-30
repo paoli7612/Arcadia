@@ -153,7 +153,7 @@ local function Interface(boss)
 
     --- Draw the always visible status bars: life, experience, level and money.
     -- @param attr table Player attributes object.
-    function interface.draw_hud(attr)
+    function interface.draw_hud(attr, food)
         local x, y, width = 8, 8, 170
 
         draw_bar(x, y, width, 18, attr.life / attr.life_max, {0.75, 0.12, 0.12},
@@ -165,7 +165,67 @@ local function Interface(boss)
         love.graphics.rectangle("fill", x + width + 6, y, 80, 18)
         set_color(colors.dialog_title)
         love.graphics.print("Monete " .. attr.money, x + width + 12, y + 2)
+
+        love.graphics.setColor(0, 0, 0, 0.75)
+        love.graphics.rectangle("fill", x + width + 92, y, 70, 18)
         set_color(colors.text)
+        love.graphics.print("Cibo " .. (food or 0), x + width + 98, y + 2)
+
+        -- reminder of where the commands are explained
+        local hint = "Esc: pausa e comandi"
+        local font = love.graphics.getFont()
+        love.graphics.setColor(0, 0, 0, 0.75)
+        love.graphics.rectangle("fill", grill.WIDTH - font:getWidth(hint) - 20, y, font:getWidth(hint) + 12, 18)
+        set_color(colors.muted)
+        love.graphics.print(hint, grill.WIDTH - font:getWidth(hint) - 14, y + 2)
+        set_color(colors.text)
+    end
+
+    --- Keys of the game, shown in the main menu and in the pause menu.
+    interface.controls = {
+        {"Frecce", "muovi"},
+        {"Q", "parla, leggi, apri"},
+        {"Spazio", "avanza nei dialoghi"},
+        {"W", "tira una freccia"},
+        {"E", "colpisci con la spada"},
+        {"F", "mangia (recupera vita)"},
+        {"I", "inventario"},
+        {"Esc", "pausa"}
+    }
+
+    --- Draw the list of game keys in two columns.
+    -- @param y number Top of the list.
+    function interface.draw_controls(y)
+        local font = love.graphics.getFont()
+        local line = font:getHeight() + 6
+        local middle = grill.WIDTH / 2
+
+        for i, control in ipairs(interface.controls) do
+            local row_y = y + (i - 1) * line
+            set_color(colors.dialog_title)
+            love.graphics.print(control[1], middle - 12 - font:getWidth(control[1]), row_y)
+            set_color(colors.text)
+            love.graphics.print(control[2], middle + 12, row_y)
+        end
+    end
+
+    --- Draw the pause menu on top of the frozen game.
+    -- @param items table List of `{label = ...}` menu items.
+    -- @param selected number Index of the selected item.
+    function interface.draw_pause(items, selected)
+        love.graphics.setColor(0, 0, 0, 0.75)
+        love.graphics.rectangle("fill", 0, 0, grill.WIDTH, grill.HEIGHT)
+
+        local y = grill.HEIGHT / 2 - 220
+        interface.draw_centered_text("Pausa", 0, y, grill.WIDTH, 3, colors.dialog_title)
+
+        local width, height, gap = 260, 42, 14
+        for i, item in ipairs(items) do
+            interface.draw_button(item.label, (grill.WIDTH - width) / 2,
+                y + 80 + (i - 1) * (height + gap), width, height, i == selected)
+        end
+
+        interface.draw_controls(y + 80 + #items * (height + gap) + 30)
     end
 
     --- Draw the game over overlay on top of the frozen game.
