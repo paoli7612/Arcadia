@@ -5,8 +5,8 @@ function Sword(boss, code)
   local grill = boss.grill
   local spritesheet = boss.images["sword"]
 
-  function sword.draw()
-    spritesheet.draw_image(ix,iy,spritesheet.quads[sword.code],rotation)
+  function sword.draw(x, y)
+    spritesheet.draw_image(x*grill.tile, y*grill.tile, spritesheet.quads[sword.code])
   end
   return sword
 end

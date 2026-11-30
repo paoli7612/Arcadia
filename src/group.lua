@@ -5,7 +5,8 @@ function Group(maps,grill)
     collider = {},
     updater = {},
     drawable = {},
-    arrow = {}
+    arrow = {},
+    enemies = {} -- every enemy of the map, dead ones included
   }
   local maps = maps
   local grill = grill
@@ -22,6 +23,9 @@ function Group(maps,grill)
     elseif new_sprite.name == "lever" then table.insert(group.collider, new_sprite)
     elseif new_sprite.name == "chest" then table.insert(group.updater, new_sprite)
     elseif new_sprite.name == "arrow" then table.insert(group.arrow, new_sprite)
+    elseif new_sprite.name == "enemy" then
+      table.insert(group.updater, new_sprite)
+      table.insert(group.enemies, new_sprite)
     end
     new_sprite.group = group
   end
@@ -87,18 +91,45 @@ function Group(maps,grill)
     return false
   end
 
+  -- Bring every enemy of the map back to life at its starting tile.
+  function group.respawn()
+    for _,enemy in ipairs(group.enemies) do
+      local listed = false
+      for _,item in ipairs(group.updater) do
+        if item == enemy then listed = true end
+      end
+      if not listed then table.insert(group.updater, enemy) end
+      enemy.reset()
+    end
+    group.arrow = {}
+  end
+
   function group.update(dt)
     for i,item in ipairs(group.updater) do item.update(dt) end
-    for i,item in ipairs(group.arrow) do
+    -- si scorre all'indietro: rimuovere un elemento non fa saltare il successivo
+    for i = #group.arrow, 1, -1 do
+      local item = group.arrow[i]
       if item.x < 0 or item.y < 0 or item.x > grill.tile_w or item.y > grill.tile_h then
         table.remove(group.arrow, i)
       else item.update(dt) end
     end
 
-    -- arrow collide obstacle
-    for i,arrow in ipairs(group.arrow) do
-      if group.collide_any(arrow, group.collider) then table.remove(group.arrow, i) end
-      if group.collide_any(arrow, group.updater,"water") then table.remove(group.arrow, i) end
+    -- arrow collide obstacle: enemies take damage, everything solid stops it
+    for i = #group.arrow, 1, -1 do
+      local arrow = group.arrow[i]
+      local stopped = group.collide_any(arrow, group.collider)
+      for _,item in ipairs(group.updater) do
+        if item.name ~= "water" and item.x == arrow.x and item.y == arrow.y then
+          stopped = true
+          if item.name == "enemy" then item.hit(arrow.damage) end
+        end
+      end
+      if stopped then table.remove(group.arrow, i) end
+    end
+
+    -- dead enemies leave the map (group.respawn brings them back)
+    for i = #group.updater, 1, -1 do
+      if group.updater[i].dead then table.remove(group.updater, i) end
     end
   end
 

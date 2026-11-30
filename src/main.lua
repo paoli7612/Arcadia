@@ -196,16 +196,34 @@ end
 -- * `player`: player entity and inventory.
 -- * `chat`: dialog box state and rendering.
 -- @return table The initialized game context.
-local function Boss()
+-- @param previous table Optional old context: its window grid and images are
+-- reused, so rebuilding the world does not reopen the window.
+local function Boss(previous)
     local boss = {}
-    boss.grill = Grill()
+    boss.grill = previous and previous.grill or Grill()
     boss.audio = Audio()
     boss.interface = Interface(boss)
-    boss.images = Images(boss.grill)
+    boss.images = previous and previous.images or Images(boss.grill)
     boss.maps = Maps(boss)
     boss.player = Player(boss)
     boss.chat = Chat(boss.interface)
     return boss
+end
+
+--- Throw away the current world and load the last save again.
+-- Used after a game over. Npc descriptions and datasheets hold quest and
+-- chest state, so their cached modules are dropped and read again from disk.
+local function restart_from_save()
+    boss.audio.music:stop()
+    for name in pairs(package.loaded) do
+        if name:find("descriptions/", 1, true) or name:find("datasheets/", 1, true) then
+            package.loaded[name] = nil
+        end
+    end
+
+    boss = Boss(boss)
+    Load(boss)
+    game_state = "game"
 end
 
 --- LOVE callback called once when the game starts.
@@ -221,13 +239,17 @@ end
 -- dialog system.
 -- @param dt number Seconds elapsed since the previous frame.
 function love.update(dt)
-    if game_state == "menu" then
+    if game_state ~= "game" then
         return
     end
 
     boss.player.update(dt)
     boss.group.update(dt)
     boss.chat.update(dt)
+
+    if boss.player.inventory.attr.life <= 0 then
+        game_state = "gameover"
+    end
 end
 
 --- LOVE callback called every frame after update.
@@ -240,13 +262,19 @@ function love.draw()
 
     boss.group.draw()
     boss.player.draw()
+    boss.interface.draw_hud(boss.player.inventory.attr)
     boss.chat.draw()
+
+    if game_state == "gameover" then
+        boss.interface.draw_game_over()
+    end
 end
 
 --- LOVE callback called when the game is closing.
 -- Persists the current game state only after gameplay has started.
 function love.quit()
-    if game_started then
+    -- a dead player is never saved: the last save stays the one to resume from
+    if game_started and game_state == "game" then
         Save(boss)
         print("saved")
     end
@@ -259,7 +287,9 @@ end
 -- * `escape`: quit the game.
 -- * `i`: toggle inventory.
 -- * `w`: shoot an arrow.
--- * `e`: print arrow group debug information.
+-- * `e`: swing the sword at the tile in front of the player.
+-- Game over bindings:
+-- * `return`: resume from the last save.
 -- * `space`: advance dialog when chat is active.
 -- * `q`: interact with the tile in front of the player when chat is inactive.
 -- Menu bindings:
@@ -278,6 +308,13 @@ function love.keypressed(key)
         return
     end
 
+    if game_state == "gameover" then
+        if key == "return" or key == "kpenter" then
+            restart_from_save()
+        end
+        return
+    end
+
     if key == "i" then
         boss.player.inventory.show()
     end
@@ -285,7 +322,7 @@ function love.keypressed(key)
         boss.player.shot()
     end
     if key == "e" then
-        boss.group.show("arrow")
+        boss.player.attack()
     end
     if boss.chat.activate then
         if key == "space" then

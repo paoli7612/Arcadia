@@ -18,6 +18,8 @@ function Player(boss)
 		name = "player",
 		inventory = Inventory(boss)
 	}
+	-- posizione in pixel: locale, altrimenti altri moduli possono sovrascriverla
+	local ix, iy = 0, 0
 	function player.reset_coord(x,y)
 		player.x = x
 		player.y = y
@@ -27,6 +29,14 @@ function Player(boss)
 
 	local speed = math.floor(boss.grill.tile/8)
 	local moving = true
+
+	-- combat timers, in seconds
+	local SHOT_TIME = 0.4     -- between two arrows
+	local SWORD_TIME = 0.5    -- between two sword swings
+	local SWING_TIME = 0.15   -- how long the swing stays on screen
+	local SAFE_TIME = 0.8     -- invulnerability after a hit
+	local shot_timer, sword_timer, swing_timer, safe_timer = SHOT_TIME, SWORD_TIME, 0, 0
+	local sword = Sword(boss, "B0001")
 
 	-- starter bow
 	b = Bow(boss,"C0002")
@@ -38,12 +48,51 @@ function Player(boss)
 	end
 
 	function player.draw()
+		-- blink red while invulnerable after a hit
+		if safe_timer > 0 and math.floor(safe_timer * 10) % 2 == 0 then
+			love.graphics.setColor(1, 0.3, 0.3)
+		end
 		spritesheet.draw_image(ix,iy, spritesheet.quads["60048"][direction][position][frame])
+		love.graphics.setColor(1, 1, 1)
+		if swing_timer > 0 then
+			local x, y = player.front()
+			sword.draw(x, y)
+		end
 		player.inventory.draw()
+	end
+
+	--- Return the tile in front of the player.
+	function player.front()
+		local x, y = player.x, player.y
+		if direction == "right" then x = x+1
+		elseif direction == "left" then x = x-1
+		elseif direction == "up" then y = y-1
+		elseif direction == "down" then y = y+1 end
+		return x, y
+	end
+
+	--- Take damage from an enemy, unless a hit was taken a moment ago.
+	function player.hurt(damage)
+		if safe_timer > 0 then return end
+		safe_timer = SAFE_TIME
+		player.inventory.attr.add_life(-damage)
+	end
+
+	--- Swing the sword: hits the enemy on the tile in front of the player.
+	function player.attack()
+		if boss.chat.activate or sword_timer < SWORD_TIME then return end
+		sword_timer = 0
+		swing_timer = SWING_TIME
+		local element = boss.group.get_position(player.front())
+		if element and element.name == "enemy" then element.hit(15) end
 	end
 
 
 	function player.update(dt)
+		shot_timer = shot_timer + dt
+		sword_timer = sword_timer + dt
+		swing_timer = math.max(0, swing_timer - dt)
+		safe_timer = math.max(0, safe_timer - dt)
 		if not boss.chat.activate then
 			if moving then
 				mx = player.x*boss.grill.tile
@@ -61,7 +110,9 @@ function Player(boss)
 	end
 
 	function player.shot()
-		a = Arrow(boss, "D0001", player.x, player.y, direction)
+		if boss.chat.activate or shot_timer < SHOT_TIME then return end
+		shot_timer = 0
+		local a = Arrow(boss, "D0001", player.x, player.y, direction)
 		boss.group.add(a)
 	end
 

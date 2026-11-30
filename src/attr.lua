@@ -32,8 +32,8 @@ function Attr(boss)
     attr.life = attr.life + life
     if attr.life > attr.life_max then
       attr.life = attr.life_max end
-    if attr.life <= 0 then
-      print("dead") end
+    if attr.life < 0 then
+      attr.life = 0 end -- main.lua shows the game over screen at zero
   end
 
   function attr.add_money(money)

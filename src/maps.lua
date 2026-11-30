@@ -10,6 +10,8 @@ Cartel = require("sprites/cartel")
 Water = require("sprites/water")
 Lever = require("sprites/lever")
 Chest = require("sprites/chest")
+local Enemy = require("sprites/enemy")
+local Save = require("save")
 
 function Maps(boss)
   local grill = boss.grill
@@ -17,8 +19,15 @@ function Maps(boss)
   local maps = {}
 
   function maps.change_map(door_prop)
+    local new_map = door_prop.dest ~= boss.name_map
     boss.player.reset_coord(door_prop.dest_x, door_prop.dest_y)
     maps.use(door_prop.dest)
+    if new_map then
+      -- entering a map: its enemies are back and the game is saved,
+      -- so dying only costs the progress made since the last door
+      boss.group.respawn()
+      Save(boss)
+    end
   end
 
   function maps.use(dest)
@@ -45,6 +54,10 @@ function Maps(boss)
     for i,water in ipairs(level.properties.water) do maps[level.name].add(Water(boss,water)) end
     for i,lever in ipairs(level.properties.lever) do maps[level.name].add(Lever(boss,lever,level.name)) end
     for i,chest in ipairs(level.properties.chest) do maps[level.name].add(Chest(boss,chest,level.name)) end
+    -- enemies live in their own optional file: enemies/<map>.lua
+    if love.filesystem.getInfo("enemies/" .. level.name .. ".lua") then
+      for i,enemy in ipairs(require("enemies/" .. level.name)) do maps[level.name].add(Enemy(boss,enemy)) end
+    end
     return group
   end
 

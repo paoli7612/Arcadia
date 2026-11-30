@@ -6,7 +6,7 @@ function Lever(boss, properties, name_map)
 	local spritesheet = boss.images["lever"]
   local frame = 1 
 
-	function get_data_sheet(name_map)
+	local function get_data_sheet(name_map)
 		local data_list = require("datasheets/" .. name_map)
 		for i,datasheet in ipairs(data_list) do
 			if datasheet.name == properties.datasheet

@@ -1,34 +1,47 @@
 -- load.lua
 
-function toboolean(string)
-  if string == "true" then return true
-  elseif string == "false" then return false end
+--- Read a line of `true`/`false` flags into a list of booleans.
+-- Flags are normally separated by spaces, but old saves wrote the mission
+-- flags glued together ("truefalse"), so the words are matched one by one.
+-- @param line string|nil Line read from the save file.
+-- @return table List of booleans.
+local function read_flags(line)
+  local list = {}
+  if line then
+    for word in string.gmatch(line, "[tf]%a-e") do
+      table.insert(list, word == "true")
+    end
+  end
+  return list
 end
 
-function load(boss)
+--- Load the game state from the `.pia` files in the save folder.
+-- The function is local so it no longer replaces Lua's built-in `load`.
+-- @param boss table The shared game context.
+local function load_game(boss)
   local file = nil
 
-  function catch(name)
+  local function catch(name)
+    if file then file:close() end
     file = io.open("save/"..name..".pia", "r")
+    return file ~= nil
   end
 
-  function read() return file.read(file) end
-  function reads() return file.lines(file) end
+  local function read() return file:read() end
 
-
-  function player()
-    catch("player")
-    name_map = read()
+  local function player()
+    if not catch("player") then return end
+    local name_map = read()
     boss.audio.change_map(name_map)
     love.window.setTitle("The world of Arcadia")
     boss.group = boss.maps[name_map]
     boss.name_map = name_map
 
-    x = tonumber(read())
-    y = tonumber(read())
+    local x = tonumber(read())
+    local y = tonumber(read())
     boss.player.reset_coord(x,y)
 
-    attr = boss.player.inventory.attr
+    local attr = boss.player.inventory.attr
     attr.life = tonumber(read())
     attr.life_max = tonumber(read())
     attr.exp = tonumber(read())
@@ -38,55 +51,46 @@ function load(boss)
 
   end
 
-  function quest_completed()
-    catch("quest_completed")
-    for i in reads() do
-      t = boss.player.inventory.quest_list.completed
-      table.insert(t, i)
+  local function quest_completed()
+    if not catch("quest_completed") then return end
+    local completed = boss.player.inventory.quest_list.completed
+    for line in file:lines() do
+      table.insert(completed, line)
     end
   end
 
-  function quest_started()
-    catch("quest_started")
-    r = read()
-    while not(r == nil) do
-
-      name_map = r
-      nickname = read()
-      title = read()
-
-      talk = {}
-      r = read()
-      if not (r == nil) then for i in string.gmatch(r, "%S+")
-        do table.insert(talk, i) end end
-
-      mission = {}
-      r = read()
-      if not (r == nil) then for i in string.gmatch(r, "%S+")
-        do table.insert(mission, i) end end
-
-      for i,p in pairs(boss.maps[name_map].updater) do
-        if p.name == "npc" then
-          if p.nickname == nickname then
-            for i,quest in ipairs(p.description.quests) do
-              if quest.name == title then
-                p.current_quest = quest
-                boss.player.inventory.quest_list.add(p,p.current_quest)
-                for i,p in ipairs(p.current_quest.purpose.talk) do
-                  p.completed = toboolean(talk[i])
-                  print(p.completed)
-                end
-                for i,p in ipairs(p.current_quest.purpose.mission) do
-                  p.completed = toboolean(mission[i])
-                end
-              end
+  --- Give a started quest back to its npc, with the saved progress.
+  local function restore_quest(name_map, nickname, title, talk, mission)
+    local group = boss.maps[name_map]
+    if not group then return end
+    for _,npc in pairs(group.updater) do
+      if npc.name == "npc" and npc.nickname == nickname then
+        for _,quest in ipairs(npc.description.quests) do
+          if quest.name == title then
+            npc.current_quest = quest
+            boss.player.inventory.quest_list.add(npc, quest)
+            for i,purpose in ipairs(quest.purpose.talk) do
+              purpose.completed = talk[i] or false
             end
-
+            for i,purpose in ipairs(quest.purpose.mission) do
+              purpose.completed = mission[i] or false
+            end
           end
         end
       end
+    end
+  end
 
-      r = read()
+  local function quest_started()
+    if not catch("quest_started") then return end
+    local name_map = read()
+    while name_map do
+      local nickname = read()
+      local title = read()
+      local talk = read_flags(read())
+      local mission = read_flags(read())
+      restore_quest(name_map, nickname, title, talk, mission)
+      name_map = read()
     end
   end
 
@@ -94,6 +98,7 @@ function load(boss)
   player()
   quest_completed()
   quest_started()
+  if file then file:close() end
 end
 
-return load
+return load_game

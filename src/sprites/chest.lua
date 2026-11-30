@@ -9,6 +9,7 @@ function Chest(boss,properties, name_map)
 	local frame = 1
 	local speed = 0.05
 	local dframe = 1
+	local activate = false -- locale: ogni cassa ha la propria animazione
 
 	local chest = {
     name = "chest",
@@ -16,7 +17,7 @@ function Chest(boss,properties, name_map)
 		y = properties.coord_y
 	}
 
-	function get_data_sheet(name_map)
+	local function get_data_sheet(name_map)
 		local data_list = require("datasheets/" .. name_map)
 		for i,datasheet in ipairs(data_list) do
 			if datasheet.name == properties.datasheet

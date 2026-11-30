@@ -3,6 +3,7 @@
 function Arrow(boss, code, x, y, direction)
   local arrow = {
     name = "arrow",
+    damage = 10,
     x = x,
     y = y}
   local spritesheet = boss.images["arrow"]

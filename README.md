@@ -28,6 +28,9 @@
 ## - Game
 - press i key to see inventory
 - press q key to acion with another things (npc, cartel, doors...)
+- press w key to shoot an arrow
+- press e key to swing the sword at the tile in front of you
+- enemies live in `src/enemies/<map>.lua` (one file per map, optional)
 
 ## SCREEN
 <a href="screen"> Screen Folder </a>

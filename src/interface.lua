@@ -136,6 +136,49 @@ local function Interface(boss)
         set_color(colors.text)
     end
 
+    --- Draw one horizontal bar with a centered label.
+    local function draw_bar(x, y, width, height, ratio, fill, label)
+        love.graphics.setColor(0, 0, 0, 0.75)
+        love.graphics.rectangle("fill", x, y, width, height)
+
+        set_color(fill)
+        love.graphics.rectangle("fill", x, y, width * math.max(0, math.min(1, ratio)), height)
+
+        set_color(colors.border)
+        love.graphics.rectangle("line", x, y, width, height)
+
+        local font = love.graphics.getFont()
+        interface.draw_centered_text(label, x, y + (height - font:getHeight()) / 2, width)
+    end
+
+    --- Draw the always visible status bars: life, experience, level and money.
+    -- @param attr table Player attributes object.
+    function interface.draw_hud(attr)
+        local x, y, width = 8, 8, 170
+
+        draw_bar(x, y, width, 18, attr.life / attr.life_max, {0.75, 0.12, 0.12},
+            "Vita " .. attr.life .. "/" .. attr.life_max)
+        draw_bar(x, y + 22, width, 14, attr.exp / attr.exp_max, {0.45, 0.2, 0.7},
+            "Liv. " .. attr.level .. "  Exp " .. attr.exp .. "/" .. attr.exp_max)
+
+        love.graphics.setColor(0, 0, 0, 0.75)
+        love.graphics.rectangle("fill", x + width + 6, y, 80, 18)
+        set_color(colors.dialog_title)
+        love.graphics.print("Monete " .. attr.money, x + width + 12, y + 2)
+        set_color(colors.text)
+    end
+
+    --- Draw the game over overlay on top of the frozen game.
+    function interface.draw_game_over()
+        love.graphics.setColor(0, 0, 0, 0.7)
+        love.graphics.rectangle("fill", 0, 0, grill.WIDTH, grill.HEIGHT)
+
+        local y = grill.HEIGHT / 2 - 60
+        interface.draw_centered_text("Sei morto", 0, y, grill.WIDTH, 3, {0.9, 0.2, 0.2})
+        interface.draw_centered_text("Invio: riprendi dall'ultimo salvataggio", 0, y + 70, grill.WIDTH)
+        interface.draw_centered_text("Esc: esci dal gioco", 0, y + 95, grill.WIDTH, 1, colors.muted)
+    end
+
     return interface
 end
 
