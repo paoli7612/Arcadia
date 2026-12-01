@@ -127,7 +127,7 @@ function Npc(boss,properties,name_map)
 						direction = "up"
 				end
 
-				if not boss.group.collide_pair(npc,boss.player) then
+				if not boss.player.occupies(npc.x + npc.dx, npc.y + npc.dy) then
 					npc.x = npc.x + npc.dx
 					npc.y = npc.y + npc.dy
 				end

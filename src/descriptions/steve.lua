@@ -34,9 +34,11 @@ return {
               completed = false,
               chat = {
                 "Ti manda Steve? Allora ti insegno a difenderti.",
-                "Con W tiri una freccia nella direzione in cui guardi. Con E colpisci con la spada chi hai davanti.",
-                "Per girarti senza muoverti dai un tocco veloce a una freccia.",
-                "Quando un nemico diventa giallo sta per colpire: spostati e il colpo va a vuoto!"
+                "Con E attacchi con l'arma che hai in mano, con W passi dalla spada all'arco.",
+                "Spada: premi E tre volte a ritmo. Il terzo colpo e' un fendente che fa il doppio del danno.",
+                "Arco: tieni premuto E per tendere la corda e lascia per tirare. A corda tesa la freccia trapassa i nemici.",
+                "Quando un nemico diventa giallo sta per colpire: premi Spazio in quel momento. Il tempo rallenta e il tuo prossimo colpo e' critico.",
+                "Chi combatte bene accumula slancio, i rombi azzurri in basso. Con lo slancio, cambiare arma con W diventa un attacco. Provalo!"
               }
             },
             {

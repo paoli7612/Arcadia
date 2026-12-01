@@ -13,6 +13,7 @@ local Maps = require("maps")
 local Images = require("images")
 local Interface = require("interface")
 local Effects = require("effects")
+local Camera = require("camera")
 
 local Player = require("sprites/player")
 
@@ -104,6 +105,7 @@ local function start_game(reset)
     end
 
     Load(boss)
+    boss.camera.snap()
     game_started = true
     game_state = "game"
 end
@@ -240,6 +242,7 @@ local function Boss(previous)
     boss.maps = Maps(boss)
     boss.player = Player(boss)
     boss.chat = Chat(boss.interface)
+    boss.camera = Camera(boss)
     return boss
 end
 
@@ -256,6 +259,7 @@ local function restart_from_save()
 
     boss = Boss(boss)
     Load(boss)
+    boss.camera.snap()
     game_state = "game"
 end
 
@@ -263,7 +267,11 @@ end
 -- Initializes the shared game context and leaves the player on the main menu.
 function love.load()
     love.window.setTitle("The world of Arcadia")
+    -- pixel art is enlarged by the camera: keep it sharp
+    love.graphics.setDefaultFilter("nearest", "nearest")
     boss = Boss()
+    -- text stays smooth
+    love.graphics.setDefaultFilter("linear", "linear")
     menu_logo = love.graphics.newImage("img/logo.png")
 end
 
@@ -285,9 +293,11 @@ function love.update(dt)
     end
 
     boss.player.update(dt)
+    boss.group.time_scale = boss.effects.time_scale()
     boss.group.update(dt)
     boss.chat.update(dt)
     boss.effects.update(dt)
+    boss.camera.update(dt)
 
     if boss.player.inventory.attr.life <= 0 then
         game_state = "gameover"
@@ -302,13 +312,20 @@ function love.draw()
         return
     end
 
+    -- the world, seen through the camera
+    boss.camera.attach()
     boss.group.draw()
     boss.player.draw()
     boss.effects.draw()
+    boss.camera.detach()
+
+    -- everything below is drawn in screen coordinates
+    boss.effects.draw_screen()
     boss.interface.draw_hud(boss.player.inventory.attr, boss.player.inventory.count_food())
 
     local quests = boss.player.inventory.quest_list.active()
     boss.interface.draw_quest_tracker(quests)
+    boss.interface.draw_combat(boss.player.combat())
     if show_quests then
         boss.interface.draw_quests(quests)
     end
@@ -340,11 +357,11 @@ end
 -- * `f`: eat food to recover life.
 -- * `j`: toggle the quest log.
 -- * `i`: open the inventory (arrows choose, `return` uses, `i` closes).
--- * `w`: shoot an arrow.
--- * `e`: swing the sword at the tile in front of the player.
+-- * `w`: change weapon (with slancio the change is a special attack).
+-- * `e`: attack with the weapon in hand (hold and release to draw the bow).
 -- Game over bindings:
 -- * `return`: resume from the last save.
--- * `space`: advance dialog when chat is active.
+-- * `space`: advance dialog when chat is active, otherwise dash.
 -- * `q`: interact with the tile in front of the player when chat is inactive.
 -- Menu bindings:
 -- * `up` / `down`: change selected menu item.
@@ -394,10 +411,10 @@ function love.keypressed(key)
         boss.player.inventory.show()
     end
     if key == "w" then
-        boss.player.shot()
+        boss.player.swap()
     end
     if key == "e" then
-        boss.player.attack()
+        boss.player.attack_pressed()
     end
     if key == "f" then
         boss.player.inventory.eat()
@@ -410,11 +427,23 @@ function love.keypressed(key)
             boss.chat.next()
         end
     else
+        if key == "space" or key == "lshift" or key == "rshift" then
+            boss.player.dash()
+        end
         if key == "q" then
             boss.player.action()
         end
     end
 
+end
+
+--- LOVE callback called when a key is released.
+-- Letting go of the attack key shoots the arrow the bow was drawing.
+-- @param key string Name of the released key.
+function love.keyreleased(key)
+    if key == "e" and game_state == "game" then
+        boss.player.attack_released()
+    end
 end
 
 --- LOVE callback called when a mouse button is pressed.

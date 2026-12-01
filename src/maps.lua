@@ -28,6 +28,7 @@ function Maps(boss)
     local new_map = door_prop.dest ~= boss.name_map
     boss.player.reset_coord(door_prop.dest_x, door_prop.dest_y)
     maps.use(door_prop.dest)
+    if boss.camera then boss.camera.snap() end
     if new_map then
       -- entering a map: its enemies are back and the game is saved,
       -- so dying only costs the progress made since the last door
@@ -47,6 +48,7 @@ function Maps(boss)
     boss.group = maps[dest]
     boss.name_map = dest
     if boss.effects then boss.effects.clear() end
+    if boss.camera then boss.camera.snap() end
     boss.audio.change_map(dest)
   end
 

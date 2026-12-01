@@ -27,10 +27,12 @@
 
 ## - Game
 - press i key to open the inventory: arrows choose an item, enter eats it or equips it
-- tap an arrow key to turn without moving, hold it to walk
+- arrow keys move the player freely, also in diagonal; space is a dash that avoids blows
+- the camera follows the player (zoom in `src/camera.lua`)
 - press q key to acion with another things (npc, cartel, doors...)
-- press w key to shoot an arrow
-- press e key to swing the sword at the tile in front of you
+- press e key to attack with the weapon in hand: three presses in rhythm for the sword combo, hold and release to draw the bow
+- press w key to change weapon; with slancio (earned by fighting well) the change is a special attack
+- dash (space) right when an enemy is about to strike for a perfect dodge: time slows down and the next hit is critical
 - press f key to eat food and recover life (life also comes back slowly out of combat)
 - press j key to see the quest log
 - press esc key to open the pause menu (list of keys, save and quit)

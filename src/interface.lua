@@ -189,8 +189,12 @@ local function Interface(boss)
         draw_slot(left, top, size, view.sword)
         draw_slot(left + size + gap, top, size, view.bow)
         set_color(colors.text)
-        love.graphics.print(view.sword.name .. "  (E)  danno " .. view.sword_damage, left + 2 * (size + gap) + 6, top + 4)
-        love.graphics.print(view.bow.name .. "  (W)  danno " .. view.bow_damage, left + 2 * (size + gap) + 6, top + 4 + line)
+        local in_hand = "   << in mano"
+        set_color(view.hand == "sword" and colors.dialog_title or colors.text)
+        love.graphics.print(view.sword.name .. "  danno " .. view.sword_damage .. (view.hand == "sword" and in_hand or ""), left + 2 * (size + gap) + 6, top + 4)
+        set_color(view.hand == "bow" and colors.dialog_title or colors.text)
+        love.graphics.print(view.bow.name .. "  danno " .. view.bow_damage .. (view.hand == "bow" and in_hand or ""), left + 2 * (size + gap) + 6, top + 4 + line)
+        set_color(colors.text)
 
         -- bag grid
         top = top + size + 20
@@ -369,13 +373,58 @@ local function Interface(boss)
         set_color(colors.text)
     end
 
+    --- Draw the fight panel in the bottom left corner: the two weapons (the
+    -- one in hand is lit), the slancio points and what is ready.
+    -- @param view table Result of `player.combat()`.
+    function interface.draw_combat(view)
+        local size = grill.tile + 14
+        local x, y = 8, grill.HEIGHT - size - 34
+
+        love.graphics.setColor(0, 0, 0, 0.75)
+        love.graphics.rectangle("fill", x, y - 4, size * 2 + 150, size + 30)
+
+        for i, kind in ipairs({"sword", "bow"}) do
+            local slot_x = x + 6 + (i - 1) * (size + 6)
+            local active = view.hand == kind
+            draw_slot(slot_x, y, size, view[kind], nil, active)
+            if not active then
+                love.graphics.setColor(0, 0, 0, 0.55)
+                love.graphics.rectangle("fill", slot_x, y, size, size)
+            end
+        end
+
+        -- slancio points
+        local px = x + 2 * (size + 6) + 14
+        set_color(colors.muted)
+        love.graphics.print("Slancio", px, y)
+        for i = 1, view.slancio_max do
+            local cx, cy = px + 8 + (i - 1) * 24, y + 30
+            if i <= view.slancio then love.graphics.setColor(0.4, 0.9, 1) else love.graphics.setColor(0.25, 0.25, 0.3) end
+            love.graphics.polygon("fill", cx, cy - 9, cx + 9, cy, cx, cy + 9, cx - 9, cy)
+            set_color(colors.border)
+            love.graphics.polygon("line", cx, cy - 9, cx + 9, cy, cx, cy + 9, cx - 9, cy)
+        end
+
+        -- one line of advice: what the next key press will do
+        local hint = "E: attacca   W: cambia arma"
+        if view.critical then hint = "Colpo critico pronto!"
+        elseif view.combo == 2 then hint = "E: fendente!"
+        elseif view.slancio > 0 then
+            hint = view.hand == "sword" and "W: raffica (usa slancio)" or "W: affondo (usa slancio)"
+        end
+        set_color((view.critical or view.combo == 2) and colors.dialog_title or colors.text)
+        love.graphics.print(hint, x + 6, y + size + 5)
+        set_color(colors.text)
+    end
+
     --- Keys of the game, shown in the main menu and in the pause menu.
     interface.controls = {
-        {"Frecce", "muovi (un tocco: girati)"},
+        {"Frecce", "muovi, anche in diagonale"},
+        {"Spazio", "scatto: schiva e corri"},
         {"Q", "parla, leggi, apri"},
-        {"Spazio", "avanza nei dialoghi"},
-        {"W", "tira una freccia"},
-        {"E", "colpisci con la spada"},
+        {"Spazio", "nei dialoghi: avanti"},
+        {"E", "attacca (arco: tieni premuto)"},
+        {"W", "cambia arma"},
         {"F", "mangia (recupera vita)"},
         {"I", "inventario: cibo e armi"},
         {"J", "diario delle missioni"},

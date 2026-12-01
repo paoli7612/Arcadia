@@ -114,7 +114,11 @@ function Group(maps,grill)
   end
 
   function group.update(dt)
-    for i,item in ipairs(group.updater) do item.update(dt) end
+    -- group.time_scale slows the enemies down (perfect dodge), nothing else
+    local enemy_dt = dt * (group.time_scale or 1)
+    for i,item in ipairs(group.updater) do
+      item.update(item.name == "enemy" and enemy_dt or dt)
+    end
     -- si scorre all'indietro: rimuovere un elemento non fa saltare il successivo
     for i = #group.arrow, 1, -1 do
       local item = group.arrow[i]
@@ -129,8 +133,18 @@ function Group(maps,grill)
       local stopped = group.collide_any(arrow, group.collider)
       for _,item in ipairs(group.updater) do
         if item.name ~= "water" and item.x == arrow.x and item.y == arrow.y then
-          stopped = true
-          if item.name == "enemy" then item.hit(arrow.damage) end
+          if item.name == "enemy" then
+            -- each enemy is hit once; a piercing arrow keeps flying
+            arrow.struck = arrow.struck or {}
+            if not arrow.struck[item] then
+              arrow.struck[item] = true
+              item.hit(arrow.damage)
+              if arrow.on_hit then arrow.on_hit(); arrow.on_hit = nil end
+            end
+            if not arrow.pierce then stopped = true end
+          else
+            stopped = true
+          end
         end
       end
       if stopped then table.remove(group.arrow, i) end

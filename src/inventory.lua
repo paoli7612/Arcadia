@@ -1,8 +1,9 @@
 --- Everything the player owns: attributes, quests, bag and equipment.
 --
 -- The bag is a list of slots `{code = "A0001", count = 3}`: equal items share
--- a slot. One sword and one bow are always equipped; equipping another one
--- puts the old one back in the bag. Items are described in items.lua.
+-- a slot. One sword and one bow are always carried and one of the two is in
+-- hand (`inventory.hand`); equipping another weapon puts the old one of the
+-- same kind back in the bag and takes the new one in hand. Items are described in items.lua.
 -- @module inventory
 
 local Attr = require("attr")
@@ -13,7 +14,7 @@ local CAPACITY = 20  -- bag slots
 local COLUMNS = 5    -- slots per row in the panel
 
 local function Inventory(boss)
-  local inventory = {open = false}
+  local inventory = {open = false, hand = "sword"} -- hand: weapon in use, "sword" or "bow"
   local bag = {}
   local equip = {sword = Items.starter.sword, bow = Items.starter.bow}
   local cursor = 1
@@ -75,6 +76,7 @@ local function Inventory(boss)
     -- weapon: swap with the equipped one of the same kind
     local old = equip[item.kind]
     equip[item.kind] = item.code
+    inventory.hand = item.kind
     take(index)
     inventory.add(old)
     return true
@@ -86,6 +88,13 @@ local function Inventory(boss)
       if Items.get(slot.code).kind == "food" then return inventory.use(i) end
     end
     return false
+  end
+
+  --- Take the other weapon in hand.
+  -- @return string The weapon now in hand, "sword" or "bow".
+  function inventory.swap_hand()
+    inventory.hand = inventory.hand == "sword" and "bow" or "sword"
+    return inventory.hand
   end
 
   --- Return the equipped weapon of a kind.
@@ -139,6 +148,7 @@ local function Inventory(boss)
         cursor = cursor,
         sword = inventory.weapon("sword"),
         bow = inventory.weapon("bow"),
+        hand = inventory.hand,
         sword_damage = inventory.damage("sword"),
         bow_damage = inventory.damage("bow"),
         attr = inventory.attr
@@ -150,7 +160,7 @@ local function Inventory(boss)
 
   --- Describe the inventory as text lines for save.lua.
   function inventory.export()
-    local lines = {"sword " .. equip.sword, "bow " .. equip.bow}
+    local lines = {"sword " .. equip.sword, "bow " .. equip.bow, "hand " .. inventory.hand}
     for _,slot in ipairs(bag) do
       table.insert(lines, "item " .. slot.code .. " " .. slot.count)
     end
@@ -168,6 +178,7 @@ local function Inventory(boss)
     for _,line in ipairs(lines) do
       local word, a, b = line:match("^(%S+)%s+(%S+)%s*(%S*)")
       if word == "sword" or word == "bow" then equip[word] = a
+      elseif word == "hand" then inventory.hand = a == "bow" and "bow" or "sword"
       elseif word == "item" then inventory.add(a, tonumber(b) or 1)
       elseif word == "chest" then opened[a .. " " .. b] = true end
     end

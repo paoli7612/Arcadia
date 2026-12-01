@@ -6,7 +6,7 @@
 -- * next to the player the enemy winds up its attack: it turns yellow and
 --   shows a "!" for WINDUP_TIME, then strikes if the player is still there.
 --   Stepping away in time dodges the blow;
--- * a hit stuns the enemy for a moment and the sword pushes it one tile back;
+-- * a hit stuns the enemy for a moment; the strongest blows also push it back;
 -- * an enemy that is already winding up cannot be stunned or pushed.
 -- @module sprites/enemy
 
@@ -71,7 +71,7 @@ local function Enemy(boss, properties)
 	local function free(x, y)
 		if not enemy.group.walkable(x, y) then return false end
 		if math.abs(x - home_x) > leash or math.abs(y - home_y) > leash then return false end
-		if boss.player.x == x and boss.player.y == y then return false end
+		if boss.player.occupies(x, y) then return false end
 		return enemy.group.get_position(x, y) == nil
 	end
 
@@ -118,7 +118,8 @@ local function Enemy(boss, properties)
 	-- @param amount number Life points to remove.
 	-- @param push_x number Optional knockback direction (sword hits).
 	-- @param push_y number Optional knockback direction (sword hits).
-	function enemy.hit(amount, push_x, push_y)
+	-- @param force number Tiles of knockback (default 1, 0 only stuns).
+	function enemy.hit(amount, push_x, push_y, force)
 		if enemy.dead then return end
 		enemy.life = enemy.life - amount
 		flash = FLASH_TIME
@@ -136,12 +137,30 @@ local function Enemy(boss, properties)
 			return
 		end
 
-		-- an enemy that is already striking holds its ground
-		if state == "windup" then return end
+		-- an enemy that is already striking holds its ground, unless the blow
+		-- is a strong one (the fendente and the lunge break its guard)
+		if state == "windup" and (force or 1) < 2 then return end
 		state, state_timer = "stun", STUN_TIME
-		if push_x and free(enemy.x + push_x, enemy.y + push_y) then
-			enemy.x, enemy.y = enemy.x + push_x, enemy.y + push_y
+		if push_x then
+			for _ = 1, force or 1 do
+				if not free(enemy.x + push_x, enemy.y + push_y) then break end
+				enemy.x, enemy.y = enemy.x + push_x, enemy.y + push_y
+			end
 		end
+	end
+
+	--- Make the blow being prepared miss (the player dodged it perfectly).
+	function enemy.whiff()
+		if state ~= "windup" then return end
+		state = "idle"
+		attack_timer = 0
+		step_timer = 0
+		boss.effects.text("mancato", enemy.x, enemy.y, {0.8, 0.8, 0.8})
+	end
+
+	--- Tell whether the enemy is about to strike (the yellow warning).
+	function enemy.winding()
+		return state == "windup"
 	end
 
 	function enemy.update(dt)
@@ -192,9 +211,9 @@ local function Enemy(boss, properties)
 
 		if state == "windup" then
 			love.graphics.setColor(0, 0, 0)
-			love.graphics.print("!", ix + grill.tile / 2 - 3, iy - 23, 0, 2, 2)
+			love.graphics.print("!", ix + grill.tile / 2 - 1, iy - 19, 0, 1.3, 1.3)
 			love.graphics.setColor(1, 0.85, 0.2)
-			love.graphics.print("!", ix + grill.tile / 2 - 4, iy - 24, 0, 2, 2)
+			love.graphics.print("!", ix + grill.tile / 2 - 2, iy - 20, 0, 1.3, 1.3)
 			love.graphics.setColor(1, 1, 1)
 		end
 
@@ -203,7 +222,7 @@ local function Enemy(boss, properties)
 			love.graphics.setColor(0, 0, 0)
 			love.graphics.rectangle("fill", ix + 2, iy - 6, width, 4)
 			love.graphics.setColor(0.9, 0.15, 0.15)
-			love.graphics.rectangle("fill", ix + 2, iy - 6, width * enemy.life / enemy.life_max, 4)
+			love.graphics.rectangle("fill", ix + 2, iy - 6, width * math.max(0, enemy.life) / enemy.life_max, 4)
 			love.graphics.setColor(1, 1, 1)
 		end
 	end
