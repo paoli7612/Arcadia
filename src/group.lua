@@ -8,6 +8,7 @@ function Group(maps,grill)
     arrow = {},
     enemies = {} -- every enemy of the map, dead ones included
   }
+  local floor = {} -- tiles that have a floor, keyed y * 1000 + x
   local maps = maps
   local grill = grill
 
@@ -15,7 +16,9 @@ function Group(maps,grill)
     if new_sprite.name == "wall" then table.insert(group.collider, new_sprite)
     elseif new_sprite.name == "npc" then table.insert(group.updater, new_sprite)
     elseif new_sprite.name == "door" then table.insert(group.collider, new_sprite)
-    elseif new_sprite.name == "floor" then table.insert(group.drawable, new_sprite)
+    elseif new_sprite.name == "floor" then
+      table.insert(group.drawable, new_sprite)
+      floor[new_sprite.y * 1000 + new_sprite.x] = true
     elseif new_sprite.name == "decor" then table.insert(group.collider, new_sprite)
     elseif new_sprite.name == "cartel" then table.insert(group.collider, new_sprite)
     elseif new_sprite.name == "torch" then table.insert(group.updater, new_sprite)
@@ -39,6 +42,12 @@ function Group(maps,grill)
       print("arrow") for i,item in ipairs(group.arrow) do print(" -" .. item.name) end
     elseif any == "arrow" then for i,item in ipairs(group.arrow) do print(" -" .. item.name) end end
 
+  end
+
+  -- Only tiles with a floor can be walked on: the black area around a map
+  -- and everything outside the grid are not part of the world.
+  function group.walkable(x, y)
+    return floor[y * 1000 + x] == true
   end
 
   function group.get_position(x,y)

@@ -1,48 +1,54 @@
 return {
   name = "steve",
+  display = "Steve",
   quests = {
       {
         name = "tutorial",
+        title = "Benvenuto ad Arcadia",
         level_required = 1,
         completed = false,
         started = false,
         state = 1,
         chat = {
           start = {
-            "missione tutorial",
-            "ricompensa è 10 soldi e 10 esperienza",
-            "bla bla vai a parlare con andy ed emily"
+            "Finalmente sveglio! Io sono Steve, benvenuto ad Arcadia.",
+            "Qui fuori non e' piu' sicuro come una volta, quindi prima di partire impara le basi.",
+            "Vai a parlare con Andy e con Emily, sono qui nei dintorni. Poi torna da me."
           },
           state = {
-            "sei ancora qui?",
-            "vai a parlare con andy"
+            "Sei ancora qui?",
+            "Parla con Andy e con Emily, poi torna da me. Premi J se dimentichi cosa devi fare."
           },
           quit = {
-            "ottimo lavoro",
-            "bla bla bla",
-            "ottimo ecco la ricompensa"
+            "Vedo che hai conosciuto tutti. Ottimo lavoro!",
+            "Tieni, qualche moneta per il viaggio.",
+            "Ora esci sulla strada: le guardie stanno cercando qualcuno che dia una mano."
           }
         },
         purpose = {
           talk = {
             {
               npc = "andy",
+              label = "Andy",
               map = "spawn",
               completed = false,
               chat = {
-                "ciao vedo che stai risolvendo la tua prima quest",
-                "io sono andy e bla bla bla",
-                "torna da steve per avere la tua ricompensa"
+                "Ti manda Steve? Allora ti insegno a difenderti.",
+                "Con W tiri una freccia nella direzione in cui guardi. Con E colpisci con la spada chi hai davanti.",
+                "Per girarti senza muoverti dai un tocco veloce a una freccia.",
+                "Quando un nemico diventa giallo sta per colpire: spostati e il colpo va a vuoto!"
               }
             },
             {
               npc = "emily",
+              label = "Emily",
               map = "spawn",
               completed = false,
               chat = {
-                "ciao vedo che stai risolvendo la tua prima quest",
-                "io sono emily e bla bla bla",
-                "torna da steve per avere la tua ricompensa"
+                "Ciao! Steve ti ha gia' messo al lavoro, vedo.",
+                "Se ti feriscono, allontanati e riposa: dopo qualche secondo la vita torna da sola.",
+                "Se hai fretta, premi F per mangiare. Il cibo lo trovi a volte addosso ai nemici.",
+                "Con I apri lo zaino: da li' scegli cosa mangiare e quale arma impugnare. C'e' una cassa qui vicino, aprila con Q."
               }
             }
           },
@@ -55,8 +61,8 @@ return {
       }
     },
   speak = {
-    {"Hei ciao come va", "io mi chiamo steve", "bla bla bla"},
-    {"ciao sono andy e vivo nel villaggio qiui vicino", "bla bla bla"},
-    {"bla bla bla bla", "bla bla bla bla bla bla bla", "bla bla bla"},
+    {"Arcadia e' grande, ma comincia sempre dalla strada qui fuori."},
+    {"Se ti perdi, premi J: il diario ti ricorda cosa stavi facendo."},
+    {"Le guardie sulla strada sanno sempre dove c'e' bisogno di aiuto."},
   }
 }

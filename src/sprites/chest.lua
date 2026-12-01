@@ -1,5 +1,7 @@
 -- chest.lua
 
+local Items = require("items")
+
 function Chest(boss,properties, name_map)
 
 	local grill = boss.grill
@@ -32,15 +34,35 @@ function Chest(boss,properties, name_map)
 	end
 
 	function chest.touch()
-		if datasheet.unlocked then
-			activate = true
-			dframe = 1
-			boss.chat.write("cassa",datasheet.message.open)
+		if not datasheet.unlocked then
+			boss.chat.write("Cassa",datasheet.message.lock)
 			boss.chat.show()
-		else
-			boss.chat.write("cassa",datasheet.message.lock)
-			boss.chat.show()
+			return
 		end
+
+		activate = true
+		dframe = 1
+
+		-- the content (item codes in `contenent`) is given only once
+		local inventory = boss.player.inventory
+		local content = datasheet.contenent or {}
+		local lines = datasheet.message.open
+		if #content > 0 then
+			if inventory.is_opened(name_map, datasheet.name) then
+				lines = {"La cassa e' vuota."}
+			else
+				lines = {}
+				for _,code in ipairs(content) do
+					if boss.player.give(code) then
+						table.insert(lines, "Hai trovato: " .. Items.get(code).name)
+					end
+				end
+				table.insert(lines, "Premi I per aprire lo zaino.")
+				inventory.set_opened(name_map, datasheet.name)
+			end
+		end
+		boss.chat.write("Cassa",lines)
+		boss.chat.show()
 	end
 
   function chest.update(dt)

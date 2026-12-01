@@ -26,13 +26,16 @@
   if you have love2d, run run_linx.sh
 
 ## - Game
-- press i key to see inventory
+- press i key to open the inventory: arrows choose an item, enter eats it or equips it
+- tap an arrow key to turn without moving, hold it to walk
 - press q key to acion with another things (npc, cartel, doors...)
 - press w key to shoot an arrow
 - press e key to swing the sword at the tile in front of you
 - press f key to eat food and recover life (life also comes back slowly out of combat)
+- press j key to see the quest log
 - press esc key to open the pause menu (list of keys, save and quit)
 - enemies live in `src/enemies/<map>.lua` (one file per map, optional)
+- items (food, swords, bows) are listed in `src/items.lua`; chests give the codes in `contenent` of `src/datasheets/<map>.lua`
 
 ## SCREEN
 <a href="screen"> Screen Folder </a>

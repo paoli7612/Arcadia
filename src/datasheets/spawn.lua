@@ -12,9 +12,9 @@ return {
   {
     type = "chest",
     name = "02",
-    contenent = {},      -- contenuto chest
+    contenent = {"B0002", "A0033", "A0033"},      -- contenuto chest: codici di items.lua
     message = {
-       open = {"questa cassa non sembra contenere nulla"},                  -- messaggio all appertura
+       open = {"questa cassa non sembra contenere nulla"},                  -- usato solo se contenent e' vuoto                  -- messaggio all appertura
        lock = {"non riesco ad aprire questa cassa", "devo trovare un modo"} -- messaggio quando la cassa e'bloccata
     },
     unlocked = true     -- chest apribile

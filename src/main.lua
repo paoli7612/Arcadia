@@ -12,6 +12,7 @@ local Chat = require("chat")
 local Maps = require("maps")
 local Images = require("images")
 local Interface = require("interface")
+local Effects = require("effects")
 
 local Player = require("sprites/player")
 
@@ -28,6 +29,7 @@ local menu_items = {
     {label = "Continua", action = "continue"}
 }
 local pause_index = 1
+local show_quests = false
 local pause_items = {
     {label = "Riprendi", action = "resume"},
     {label = "Salva ed esci", action = "quit"}
@@ -91,6 +93,7 @@ local function reset_save()
     reset_save_file("player")
     reset_save_file("quest_completed")
     reset_save_file("quest_started")
+    reset_save_file("inventory")
 end
 
 --- Start gameplay by loading the active save files.
@@ -232,6 +235,7 @@ local function Boss(previous)
     boss.grill = previous and previous.grill or Grill()
     boss.audio = Audio()
     boss.interface = Interface(boss)
+    boss.effects = Effects(boss)
     boss.images = previous and previous.images or Images(boss.grill)
     boss.maps = Maps(boss)
     boss.player = Player(boss)
@@ -275,9 +279,15 @@ function love.update(dt)
     -- a long frame (window dragged, slow pc) must not make sprites jump tiles
     dt = math.min(dt, 1 / 30)
 
+    -- the world waits while the inventory is open
+    if boss.player.inventory.open then
+        return
+    end
+
     boss.player.update(dt)
     boss.group.update(dt)
     boss.chat.update(dt)
+    boss.effects.update(dt)
 
     if boss.player.inventory.attr.life <= 0 then
         game_state = "gameover"
@@ -294,7 +304,15 @@ function love.draw()
 
     boss.group.draw()
     boss.player.draw()
+    boss.effects.draw()
     boss.interface.draw_hud(boss.player.inventory.attr, boss.player.inventory.count_food())
+
+    local quests = boss.player.inventory.quest_list.active()
+    boss.interface.draw_quest_tracker(quests)
+    if show_quests then
+        boss.interface.draw_quests(quests)
+    end
+    boss.player.inventory.draw()
     boss.chat.draw()
 
     if game_state == "gameover" then
@@ -320,7 +338,8 @@ end
 -- Current bindings:
 -- * `escape`: open or close the pause menu (quits from the main menu).
 -- * `f`: eat food to recover life.
--- * `i`: toggle inventory.
+-- * `j`: toggle the quest log.
+-- * `i`: open the inventory (arrows choose, `return` uses, `i` closes).
 -- * `w`: shoot an arrow.
 -- * `e`: swing the sword at the tile in front of the player.
 -- Game over bindings:
@@ -334,6 +353,12 @@ end
 -- * `c`: continue from the current save.
 -- @param key string Name of the pressed key.
 function love.keypressed(key)
+    -- the open inventory takes every key, Esc included (it closes the panel)
+    if game_state == "game" and boss.player.inventory.open then
+        boss.player.inventory.keypressed(key)
+        return
+    end
+
     if key == "escape" then
         if game_state == "game" then
             game_state = "pause"
@@ -350,6 +375,8 @@ function love.keypressed(key)
         handle_pause_key(key)
         return
     end
+
+    boss.player.keypressed(key)
 
     if game_state == "menu" then
         handle_menu_key(key)
@@ -374,6 +401,9 @@ function love.keypressed(key)
     end
     if key == "f" then
         boss.player.inventory.eat()
+    end
+    if key == "j" then
+        show_quests = not show_quests
     end
     if boss.chat.activate then
         if key == "space" then

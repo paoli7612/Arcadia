@@ -72,7 +72,7 @@ local function load_game(boss)
   end
 
   --- Give a started quest back to its npc, with the saved progress.
-  local function restore_quest(name_map, nickname, title, talk, mission)
+  local function restore_quest(name_map, nickname, title, talk, mission, kills)
     local group = boss.maps[name_map]
     if not group then return end
     for _,npc in pairs(group.updater) do
@@ -86,6 +86,10 @@ local function load_game(boss)
             end
             for i,purpose in ipairs(quest.purpose.mission) do
               purpose.completed = mission[i] or false
+            end
+            for i,purpose in ipairs(quest.purpose.kill or {}) do
+              purpose.done = kills[i] or 0
+              purpose.completed = purpose.done >= purpose.count
             end
           end
         end
@@ -101,15 +105,35 @@ local function load_game(boss)
       local title = read()
       local talk = read_flags(read())
       local mission = read_flags(read())
-      restore_quest(name_map, nickname, title, talk, mission)
-      name_map = read()
+
+      -- optional sixth line "kill 2 0": saves made before kill objectives
+      -- existed do not have it, and the line is then the next record
+      local kills = {}
+      local line = read()
+      if line and line:match("^kill") then
+        for number in line:gmatch("%d+") do table.insert(kills, tonumber(number)) end
+        line = read()
+      end
+
+      restore_quest(name_map, nickname, title, talk, mission, kills)
+      name_map = line
     end
   end
 
 
+  -- bag, equipment and opened chests; a save made before the inventory was
+  -- stored has no such file and keeps the starting equipment
+  local function inventory()
+    if not catch("inventory") then return end
+    local lines = {}
+    for line in file:lines() do table.insert(lines, line) end
+    boss.player.inventory.import(lines)
+  end
+
   player()
   quest_completed()
   quest_started()
+  inventory()
   if file then file:close() end
 end
 

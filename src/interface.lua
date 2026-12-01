@@ -6,6 +6,8 @@
 --- Create the interface manager.
 -- @param boss table Main game context.
 -- @return table Interface manager.
+local Items = require("items")
+
 local function Interface(boss)
     local interface = {}
     local grill = boss.grill
@@ -116,23 +118,122 @@ local function Interface(boss)
         set_color(colors.text)
     end
 
-    --- Draw the inventory panel and its item slots.
-    -- @param attr table Player attributes object.
-    -- @param bag table Inventory item list.
-    -- @param equip table Currently equipped item.
-    function interface.draw_inventory(attr, bag, equip)
-        interface.draw_panel(50, 50, 200, grill.tile * 3 + 50, {0, 0, 0}, colors.border)
+    --- Draw the icon of an item at a pixel position.
+    local function draw_icon(item, x, y)
+        local sheet = boss.images[item.sheet]
+        set_color(colors.text)
+        sheet.draw_image(x, y, sheet.quads[item.code])
+    end
 
-        attr.draw(60, 65)
+    --- Draw one inventory slot.
+    local function draw_slot(x, y, size, item, count, selected)
+        interface.draw_panel(x, y, size, size, selected and colors.panel_selected or colors.panel,
+            selected and colors.dialog_title or colors.muted)
+        if item then
+            draw_icon(item, x + (size - grill.tile) / 2, y + (size - grill.tile) / 2)
+            if count and count > 1 then
+                local font = love.graphics.getFont()
+                local text = tostring(count)
+                love.graphics.setColor(0, 0, 0)
+                love.graphics.print(text, x + size - font:getWidth(text) - 3, y + size - font:getHeight() - 1)
+                set_color(colors.text)
+                love.graphics.print(text, x + size - font:getWidth(text) - 4, y + size - font:getHeight() - 2)
+            end
+        end
+    end
 
-        for i, item in ipairs(bag) do
-            item.draw(i + 4, 2)
+    --- Describe what an item does, for the details column.
+    local function item_effect(item, life_full)
+        if item.kind == "food" then
+            return "Recupera " .. item.heal .. " punti vita", life_full and "Sei gia' in piena salute" or "Invio: mangia"
+        elseif item.kind == "sword" then
+            return "Spada, danno " .. item.damage, "Invio: impugna"
+        end
+        return "Arco, danno " .. item.damage, "Invio: impugna"
+    end
+
+    --- Draw the inventory panel: equipment, bag grid and item details.
+    -- @param view table Built by `inventory.draw`: `bag`, `capacity`,
+    -- `columns`, `cursor`, `sword`, `bow`, `sword_damage`, `bow_damage`, `attr`.
+    function interface.draw_inventory(view)
+        local font = love.graphics.getFont()
+        local line = font:getHeight() + 6
+        local size = grill.tile + 14
+        local gap = 6
+        local rows = math.ceil(view.capacity / view.columns)
+        local grid_width = view.columns * (size + gap) - gap
+        local details_width = 280
+        local header = line + 8
+        local width = grid_width + details_width + 60
+        local height = header + 20 + line + size + 24 + line + rows * (size + gap) + 40
+        local x = (grill.WIDTH - width) / 2
+        local y = (grill.HEIGHT - height) / 2
+
+        love.graphics.setColor(0, 0, 0, 0.6)
+        love.graphics.rectangle("fill", 0, 0, grill.WIDTH, grill.HEIGHT)
+
+        interface.draw_panel(x, y, width, height, colors.dialog, colors.border)
+        set_color(colors.dialog_header)
+        love.graphics.rectangle("fill", x, y, width, header)
+        set_color(colors.border)
+        love.graphics.rectangle("line", x, y, width, header)
+        set_color(colors.dialog_title)
+        love.graphics.print("Inventario", x + 12, y + 6)
+
+        -- equipment
+        local left = x + 20
+        local top = y + header + 16
+        set_color(colors.muted)
+        love.graphics.print("In uso", left, top)
+        top = top + line
+        draw_slot(left, top, size, view.sword)
+        draw_slot(left + size + gap, top, size, view.bow)
+        set_color(colors.text)
+        love.graphics.print(view.sword.name .. "  (E)  danno " .. view.sword_damage, left + 2 * (size + gap) + 6, top + 4)
+        love.graphics.print(view.bow.name .. "  (W)  danno " .. view.bow_damage, left + 2 * (size + gap) + 6, top + 4 + line)
+
+        -- bag grid
+        top = top + size + 20
+        set_color(colors.muted)
+        love.graphics.print("Zaino", left, top)
+        top = top + line
+        for index = 1, view.capacity do
+            local column = (index - 1) % view.columns
+            local row = math.floor((index - 1) / view.columns)
+            local slot = view.bag[index]
+            draw_slot(left + column * (size + gap), top + row * (size + gap), size,
+                slot and Items.get(slot.code), slot and slot.count, index == view.cursor)
         end
 
-        if equip then
-            equip.draw(grill.tile_w - 1, 0)
+        -- details of the selected slot
+        local right = left + grid_width + 24
+        local slot = view.bag[view.cursor]
+        if slot then
+            local item = Items.get(slot.code)
+            local effect, action = item_effect(item, view.attr.life >= view.attr.life_max)
+            set_color(colors.dialog_title)
+            love.graphics.print(item.name, right, top)
+            set_color(colors.text)
+            love.graphics.print(effect, right, top + line)
+            set_color(colors.muted)
+            love.graphics.printf(item.text, right, top + line * 2, details_width - 10, "left")
+            set_color(colors.dialog_title)
+            love.graphics.print(action, right, top + line * 5)
+        else
+            set_color(colors.muted)
+            love.graphics.printf(#view.bag == 0 and "Lo zaino e' vuoto. Cerca nelle casse e sconfiggi i nemici."
+                or "Casella vuota.", right, top, details_width - 10, "left")
         end
 
+        -- player summary
+        local summary = top + line * 7
+        set_color(colors.text)
+        love.graphics.print("Vita " .. view.attr.life .. "/" .. view.attr.life_max, right, summary)
+        love.graphics.print("Livello " .. view.attr.level .. "   Exp " .. view.attr.exp .. "/" .. view.attr.exp_max, right, summary + line)
+        love.graphics.print("Monete " .. view.attr.money, right, summary + line * 2)
+
+        set_color(colors.muted)
+        love.graphics.print("Frecce: scegli    Invio: usa    I o Esc: chiudi", left, y + height - line - 6)
         set_color(colors.text)
     end
 
@@ -181,15 +282,103 @@ local function Interface(boss)
         set_color(colors.text)
     end
 
+    --- Draw the quest reminder under the status bars: the first active quest
+    -- and the next thing to do for it.
+    -- @param quests table Result of `quest_list.active()`.
+    function interface.draw_quest_tracker(quests)
+        local quest = quests[1]
+        if not quest then return end
+
+        local next_step = "Torna da " .. quest.giver
+        for _, objective in ipairs(quest.objectives) do
+            if not objective.done then
+                next_step = objective.text
+                break
+            end
+        end
+
+        local font = love.graphics.getFont()
+        local x, y = 8, 50
+        local width = math.max(font:getWidth(quest.title), font:getWidth(next_step)) + 12
+
+        love.graphics.setColor(0, 0, 0, 0.75)
+        love.graphics.rectangle("fill", x, y, width, 38)
+        set_color(colors.dialog_title)
+        love.graphics.print(quest.title, x + 6, y + 3)
+        set_color(colors.text)
+        love.graphics.print(next_step, x + 6, y + 20)
+    end
+
+    --- Draw the quest log panel with every active quest and its objectives.
+    -- @param quests table Result of `quest_list.active()`.
+    function interface.draw_quests(quests)
+        local font = love.graphics.getFont()
+        local line = font:getHeight() + 6
+        local rows = 2
+        for _, quest in ipairs(quests) do
+            rows = rows + 2 + #quest.objectives + (quest.ready and 1 or 0)
+        end
+        if #quests == 0 then rows = rows + 2 end
+
+        local width = 420
+        local height = rows * line + 20
+        local x = (grill.WIDTH - width) / 2
+        local y = (grill.HEIGHT - height) / 2
+
+        interface.draw_panel(x, y, width, height, colors.dialog, colors.border)
+        set_color(colors.dialog_header)
+        love.graphics.rectangle("fill", x, y, width, line + 8)
+        set_color(colors.border)
+        love.graphics.rectangle("line", x, y, width, line + 8)
+        set_color(colors.dialog_title)
+        love.graphics.print("Diario delle missioni", x + 12, y + 6)
+
+        local row_y = y + line * 2
+        if #quests == 0 then
+            set_color(colors.muted)
+            love.graphics.print("Nessuna missione attiva.", x + 12, row_y)
+            love.graphics.print("Parla con gli abitanti (Q) per trovarne una.", x + 12, row_y + line)
+        end
+
+        for _, quest in ipairs(quests) do
+            set_color(colors.dialog_title)
+            love.graphics.print(quest.title, x + 12, row_y)
+            set_color(colors.muted)
+            love.graphics.print("da " .. quest.giver, x + 24 + font:getWidth(quest.title), row_y)
+            row_y = row_y + line
+
+            for _, objective in ipairs(quest.objectives) do
+                if objective.done then
+                    set_color(colors.muted)
+                    love.graphics.print("[x] " .. objective.text, x + 24, row_y)
+                else
+                    set_color(colors.text)
+                    love.graphics.print("[ ] " .. objective.text, x + 24, row_y)
+                end
+                row_y = row_y + line
+            end
+
+            if quest.ready then
+                set_color(colors.dialog_title)
+                love.graphics.print("Torna da " .. quest.giver .. " per la ricompensa", x + 24, row_y)
+                row_y = row_y + line
+            end
+            row_y = row_y + line
+        end
+
+        set_color(colors.text)
+    end
+
     --- Keys of the game, shown in the main menu and in the pause menu.
     interface.controls = {
-        {"Frecce", "muovi"},
+        {"Frecce", "muovi (un tocco: girati)"},
         {"Q", "parla, leggi, apri"},
         {"Spazio", "avanza nei dialoghi"},
         {"W", "tira una freccia"},
         {"E", "colpisci con la spada"},
         {"F", "mangia (recupera vita)"},
-        {"I", "inventario"},
+        {"I", "inventario: cibo e armi"},
+        {"J", "diario delle missioni"},
         {"Esc", "pausa"}
     }
 

@@ -46,6 +46,7 @@ function Maps(boss)
     love.window.setTitle("The world of Arcadia")
     boss.group = maps[dest]
     boss.name_map = dest
+    if boss.effects then boss.effects.clear() end
     boss.audio.change_map(dest)
   end
 

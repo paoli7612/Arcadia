@@ -79,6 +79,12 @@ local function save(boss)
               add(sprite.current_quest.name)
               add(flags(purpose.talk))
               add(flags(purpose.mission))
+              -- always written, so load.lua can tell it from the next record
+              local kills = {"kill"}
+              for _,kill in ipairs(purpose.kill or {}) do
+                table.insert(kills, tostring(kill.done or 0))
+              end
+              add(table.concat(kills, " "))
             end
           end
         end
@@ -87,9 +93,16 @@ local function save(boss)
     write("quest_started")
   end
 
+  local function inventory()
+    del()
+    for _,line in ipairs(boss.player.inventory.export()) do add(line) end
+    write("inventory")
+  end
+
   player()
   quest_completed()
   quest_started()
+  inventory()
 
 end
 

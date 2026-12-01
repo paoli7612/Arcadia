@@ -1,25 +1,28 @@
 return {
-  name = "andy",
+  name = "jeff",
+  display = "Jeff",
   quests = {
     {
       name = "coockie",
+      title = "Il biscotto di Jeff",
       level_required = 1,
       completed = false,
       started = false,
       state = 1,
       chat = {
         start = {
-          "MISSIONE COOCKIE",
-          "completa la prima quest di steve"
+          "Ehi, faccia nuova! Io sono Jeff.",
+          "Faccio i biscotti migliori di Arcadia, ma li regalo solo a chi si da' da fare.",
+          "Finisci quello che ti ha chiesto Steve e torna da me."
         },
         state = {
-          "Ancora non la hai completata?",
-          "vai a parlare con Steve vala"
+          "Non hai ancora finito con Steve?",
+          "Niente lavoro, niente biscotto."
         },
         quit = {
-          "ottimo lavoro",
-          "ecco tienein un biscotto",
-          "puoi usarlo per ripristinare la tua vita"
+          "Steve mi ha detto che te la sei cavata bene.",
+          "Ecco, tieni un biscotto.",
+          "Premi F per mangiarlo quando sei ferito."
         }
       },
       purpose = {
@@ -27,6 +30,7 @@ return {
         mission = {
             {
               quest = "tutorial",
+              label = "Benvenuto ad Arcadia",
               completed = false
             }
         }
@@ -34,16 +38,13 @@ return {
       reward = {
         money = 10,
         exp = 10,
-        food = "A0006"
+        food = "A0001"
       }
     }
   },
   speak = {
-    {"ciao io sono jeff", "asd asd asd"},
-    {"blablabla", "bla bala lasd"},
-    {"asdfasfas","asdasf","fasdfasds"},
-    {"adsa","asdasf","fasdfasds"},
-    {"asdfasssfas","asdasf","fasdfajhgjgsds"},
-    {"asdfasfdsdsas","fghfg","fasdfasds"}
+    {"I miei biscotti rimettono in piedi chiunque."},
+    {"La grotta e' in fondo a questa strada, verso sud.", "Io ci starei alla larga."},
+    {"Il villaggio? Segui la strada, non puoi sbagliare."},
   }
 }
