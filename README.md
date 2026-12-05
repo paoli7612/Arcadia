@@ -39,6 +39,16 @@
 - enemies live in `src/enemies/<map>.lua` (one file per map, optional)
 - items (food, swords, bows) are listed in `src/items.lua`; chests give the codes in `contenent` of `src/datasheets/<map>.lua`
 
+## - Drawn maps
+A map can be drawn with characters instead of listing every tile: see `src/maps/borgo.lua` for an example and `src/blueprint.lua` for the rules.
+- each character is a tile, the `legenda` says which one, using the names of `src/img/names.json`
+- big objects (oak, fountain, stalls) and houses are drawn by filling their shape with one letter
+- the map can be larger than a screen; doors reach a named point (`punto`) of another map
+- `prova_mappa.bat borgo` (or `love2d/love.exe src borgo`) opens a map directly at its point `inizio`, without saving
+- the medieval tiles are drawn by `python tools/make_tiles.py`, which also rewrites the names (Pillow required)
+
+![drawn map](doc/borgo_prova.png)
+
 ## SCREEN
 <a href="screen"> Screen Folder </a>
 

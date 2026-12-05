@@ -23,6 +23,7 @@ local Load = require("load")
 local boss
 local game_state = "menu"
 local game_started = false
+local test_map = nil -- map opened directly from the command line: nothing is saved
 local menu_index = 1
 local menu_logo
 local menu_items = {
@@ -235,6 +236,7 @@ end
 local function Boss(previous)
     local boss = {}
     boss.grill = previous and previous.grill or Grill()
+    boss.no_save = test_map ~= nil
     boss.audio = Audio()
     boss.interface = Interface(boss)
     boss.effects = Effects(boss)
@@ -265,7 +267,9 @@ end
 
 --- LOVE callback called once when the game starts.
 -- Initializes the shared game context and leaves the player on the main menu.
-function love.load()
+function love.load(args)
+    -- "love src borgo" opens the map "borgo" at its point "inizio"
+    test_map = args and args[1]
     love.window.setTitle("The world of Arcadia")
     -- pixel art is enlarged by the camera: keep it sharp
     love.graphics.setDefaultFilter("nearest", "nearest")
@@ -273,6 +277,10 @@ function love.load()
     -- text stays smooth
     love.graphics.setDefaultFilter("linear", "linear")
     menu_logo = love.graphics.newImage("img/logo.png")
+    if test_map then
+        start_game(false)
+        boss.maps.change_map({dest = test_map, arrivo = "inizio"})
+    end
 end
 
 --- LOVE callback called every frame before drawing.
@@ -314,7 +322,7 @@ function love.draw()
 
     -- the world, seen through the camera
     boss.camera.attach()
-    boss.group.draw()
+    boss.group.draw(boss.camera.bounds())
     boss.player.draw()
     boss.effects.draw()
     boss.camera.detach()
@@ -343,7 +351,7 @@ end
 -- Persists the current game state only after gameplay has started.
 function love.quit()
     -- a dead player is never saved: the last save stays the one to resume from
-    if game_started and game_state ~= "gameover" then
+    if game_started and game_state ~= "gameover" and not test_map then
         Save(boss)
         print("saved")
     end

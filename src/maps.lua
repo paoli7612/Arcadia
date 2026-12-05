@@ -12,6 +12,7 @@ Lever = require("sprites/lever")
 Chest = require("sprites/chest")
 local Enemy = require("sprites/enemy")
 local Save = require("save")
+local Blueprint = require("blueprint")
 
 function Maps(boss)
   local grill = boss.grill
@@ -19,6 +20,13 @@ function Maps(boss)
   local maps = {}
 
   function maps.change_map(door_prop)
+    -- a door that leads nowhere yet (the houses of a drawn map)
+    if door_prop.dest == nil then
+      boss.chat.write("Porta chiusa", {"Bussi, ma non risponde nessuno."})
+      boss.chat.show()
+      return
+    end
+    maps.ensure(door_prop.dest)
     -- a door towards a missing or empty map would trap the player in the dark
     if not maps.playable(door_prop.dest) then
       boss.chat.write("Passaggio bloccato", {"Una frana blocca il passaggio.", "Da qui non si passa."})
@@ -26,14 +34,23 @@ function Maps(boss)
       return
     end
     local new_map = door_prop.dest ~= boss.name_map
-    boss.player.reset_coord(door_prop.dest_x, door_prop.dest_y)
+    -- drawn maps name the place where a door leads instead of counting tiles
+    local x, y = door_prop.dest_x, door_prop.dest_y
+    if door_prop.arrivo then
+      local point = maps[door_prop.dest].points[door_prop.arrivo]
+      if not point then
+        error("La mappa '" .. door_prop.dest .. "' non ha un punto chiamato '" .. door_prop.arrivo .. "'", 0)
+      end
+      x, y = point.x, point.y
+    end
+    boss.player.reset_coord(x, y)
     maps.use(door_prop.dest)
     if boss.camera then boss.camera.snap() end
     if new_map then
       -- entering a map: its enemies are back and the game is saved,
       -- so dying only costs the progress made since the last door
       boss.group.respawn()
-      Save(boss)
+      if not boss.no_save then Save(boss) end
     end
   end
 
@@ -53,11 +70,18 @@ function Maps(boss)
   end
 
 
+  local function exists(name)
+    return love.filesystem.getInfo("maps/" .. name .. ".lua") ~= nil
+  end
+
   function load_map(level)
+    -- a map drawn with characters is turned into the usual lists first
+    if level.disegno then Blueprint.expand(level) end
     maps[level.name] = Group(maps,grill)
+    maps[level.name].points = level.points or {}
     for i,door in ipairs(level.properties.door) do
       maps[level.name].add(Door(boss,door))
-      if maps[door.dest] == nil and not (door.dest == "null") then
+      if door.dest and maps[door.dest] == nil and not (door.dest == "null") and exists(door.dest) then
         load_map(require("maps/" .. door.dest)) end
     end
     for i,wall in ipairs(level.properties.wall) do maps[level.name].add(Wall(boss,wall)) end
@@ -73,7 +97,13 @@ function Maps(boss)
     if love.filesystem.getInfo("enemies/" .. level.name .. ".lua") then
       for i,enemy in ipairs(require("enemies/" .. level.name)) do maps[level.name].add(Enemy(boss,enemy)) end
     end
-    return group
+    -- drawn maps can also place their enemies in the drawing
+    for i,enemy in ipairs(level.properties.enemy or {}) do maps[level.name].add(Enemy(boss,enemy)) end
+  end
+
+  --- Load a map that no door loaded yet (maps opened directly for a test).
+  function maps.ensure(name)
+    if maps[name] == nil and exists(name) then load_map(require("maps/" .. name)) end
   end
 
   load_map(require("maps/spawn"))

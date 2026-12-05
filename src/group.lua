@@ -8,7 +8,13 @@ function Group(maps,grill)
     arrow = {},
     enemies = {} -- every enemy of the map, dead ones included
   }
-  local floor = {} -- tiles that have a floor, keyed y * 1000 + x
+  local floor = {}  -- tiles that have a floor, keyed y * 10000 + x
+  local solid = {}  -- the thing that never moves on each tile, same key
+  local movers = {} -- npcs and enemies: the only sprites that change tile
+  -- torches, water and chests win over a wall or a decor on the same tile
+  local FIRST = {torch = true, water = true, chest = true}
+  -- size in tiles: a screen at least, more for the large drawn maps
+  group.width, group.height = grill.tile_w, grill.tile_h
   local maps = maps
   local grill = grill
 
@@ -18,7 +24,7 @@ function Group(maps,grill)
     elseif new_sprite.name == "door" then table.insert(group.collider, new_sprite)
     elseif new_sprite.name == "floor" then
       table.insert(group.drawable, new_sprite)
-      floor[new_sprite.y * 1000 + new_sprite.x] = true
+      floor[new_sprite.y * 10000 + new_sprite.x] = true
     elseif new_sprite.name == "decor" then table.insert(group.collider, new_sprite)
     elseif new_sprite.name == "cartel" then table.insert(group.collider, new_sprite)
     elseif new_sprite.name == "torch" then table.insert(group.updater, new_sprite)
@@ -29,6 +35,17 @@ function Group(maps,grill)
     elseif new_sprite.name == "enemy" then
       table.insert(group.updater, new_sprite)
       table.insert(group.enemies, new_sprite)
+    end
+    local name = new_sprite.name
+    if name == "npc" or name == "enemy" then
+      table.insert(movers, new_sprite)
+    elseif name ~= "arrow" then
+      group.width = math.max(group.width, new_sprite.x + 1)
+      group.height = math.max(group.height, new_sprite.y + 1)
+      if name ~= "floor" then
+        local key = new_sprite.y * 10000 + new_sprite.x
+        if FIRST[name] or not solid[key] then solid[key] = new_sprite end
+      end
     end
     new_sprite.group = group
   end
@@ -47,26 +64,32 @@ function Group(maps,grill)
   -- Only tiles with a floor can be walked on: the black area around a map
   -- and everything outside the grid are not part of the world.
   function group.walkable(x, y)
-    return floor[y * 1000 + x] == true
+    return floor[y * 10000 + x] == true
   end
 
   function group.get_position(x,y)
-    for i,element in ipairs(group.updater) do
-        if element.x == x and element.y == y then
+    -- large maps hold thousands of sprites: only the few that move are
+    -- searched, everything else is found by its tile
+    for i,element in ipairs(movers) do
+        if not element.dead and element.x == x and element.y == y then
           return element
         end
     end
-    for i,element in ipairs(group.collider) do
-        if element.x == x and element.y == y then
-          return element
-        end
-    end
+    return solid[y * 10000 + x]
   end
 
-  function group.draw()
-    for i,item in ipairs(group.drawable) do item.draw() end
-    for i,item in ipairs(group.collider) do item.draw() end
-    for i,item in ipairs(group.updater) do item.draw() end
+  --- Draw the map. With the four tile bounds only what is inside is drawn.
+  function group.draw(x0, y0, x1, y1)
+    local function show(list)
+      for i,item in ipairs(list) do
+        if not x0 or (item.x >= x0 and item.x <= x1 and item.y >= y0 and item.y <= y1) then
+          item.draw()
+        end
+      end
+    end
+    show(group.drawable)
+    show(group.collider)
+    show(group.updater)
     for i,item in ipairs(group.arrow) do item.draw() end
   end
 
@@ -122,7 +145,7 @@ function Group(maps,grill)
     -- si scorre all'indietro: rimuovere un elemento non fa saltare il successivo
     for i = #group.arrow, 1, -1 do
       local item = group.arrow[i]
-      if item.x < 0 or item.y < 0 or item.x > grill.tile_w or item.y > grill.tile_h then
+      if item.x < 0 or item.y < 0 or item.x > group.width or item.y > group.height then
         table.remove(group.arrow, i)
       else item.update(dt) end
     end
