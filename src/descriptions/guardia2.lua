@@ -1,6 +1,8 @@
 return {
   name = "guardia2",
   display = "Capitano Bruno",
+  -- he leaves his post for good when the player refuses his gold
+  unless = "sfida_bruno",
   quests = {
     {
       name = "grotta",
@@ -38,10 +40,48 @@ return {
         exp = 60,
         items = {"C0002", "A0026"}
       }
+    },
+    -- the choice of the story: the player knows who pays the bandits
+    {
+      name = "resa",
+      title = "Il sigillo delle guardie",
+      requires = "miniera",
+      completed = false,
+      chat = {
+        start = {
+          "Eccoti. Hai una faccia scura, oggi.",
+          "...Sei stato nella miniera. E hai parlato con Ettore.",
+          "Non l'ho ucciso, hai visto? Non ne ho avuto il coraggio. Questo dovrebbe contare qualcosa.",
+          "Ascolta: quell'oro stava sotto i nostri piedi e non serviva a nessuno. Io l'ho solo raccolto.",
+          "Trecento monete adesso, e una parte ogni mese. Tu nella miniera non ci sei mai entrato. Allora?"
+        }
+      },
+      choice = {
+        {
+          label = "Rifiuta: 'Posa la spada, Bruno. E' finita.'",
+          flag = "sfida_bruno",
+          fight = true,
+          chat = {
+            "Peccato. Mi stavi quasi simpatico.",
+            "Nessuno ha visto niente, quaggiu'. E nessuno vedra' te."
+          }
+        },
+        {
+          label = "Accetta l'oro e taci",
+          flag = "fine_oro",
+          reward = {money = 300},
+          chat = {
+            "Sapevo che eri una persona ragionevole.",
+            "La strada restera' tranquilla. A modo mio.",
+            "E adesso vai da Anna. Dille che suo padre e' morto nel crollo, e che tu c'eri."
+          }
+        }
+      }
     }
   },
   speak = {
     {"Tengo d'occhio la strada giorno e notte."},
+    {"La miniera oltre la grotta? Crollata anni fa. Non c'e' niente da vedere, la' dentro."},
     {"Prima fatti conoscere da Steve, poi ne riparliamo."},
   }
 }

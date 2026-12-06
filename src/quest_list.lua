@@ -3,7 +3,8 @@
 -- A quest (see descriptions/*.lua) has a `purpose` with up to three lists of
 -- objectives, all optional but `talk` and `mission`:
 -- * `talk`: speak with an npc (`npc`, `map`, `chat`).
--- * `mission`: another quest must be completed (`quest`).
+-- * `mission`: another quest must be completed, or a flag set (`quest`;
+--   `text` replaces the line shown in the quest log).
 -- * `kill`: defeat enemies in a map (`map`, `count`, `label`); progress is
 --   kept in `done`.
 -- @module quest_list
@@ -22,6 +23,13 @@ local function Quest_list(boss)
       if completed == name then return true end
     end
     return false
+  end
+
+  --- Remember something that happened in the story (a choice, a boss
+  -- defeated). Flags live with the completed quests, so they are saved with
+  -- them and `requires` works on both.
+  function quest_list.set_flag(name)
+    if not quest_list.is_completed(name) then table.insert(quest_list.completed, name) end
   end
 
   --- Start a quest.
@@ -79,7 +87,7 @@ local function Quest_list(boss)
     end
     for _,mission in ipairs(quest.purpose.mission) do
       table.insert(list, {
-        text = "Completa: " .. (mission.label or mission.quest),
+        text = mission.text or ("Completa: " .. (mission.label or mission.quest)),
         done = mission.completed == true or quest_list.is_completed(mission.quest)
       })
     end

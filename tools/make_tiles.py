@@ -470,6 +470,42 @@ def shop(seed):
     return c
 
 
+def cave_rock(seed, gold=False):
+    """Rough rock of the mine; with `gold` a vein of ore runs through it."""
+    c = Canvas(seed, bg=D)
+    for _ in range(9):
+        x, y = c.rnd.randint(0, T - 8), c.rnd.randint(0, T - 6)
+        w, h = c.rnd.randint(5, 10), c.rnd.randint(4, 7)
+        c.rect(x, y, x + w, y + h, S)
+        c.line(x, y + h, x + w, y + h, P)
+        c.line(x + w, y, x + w, y + h, P)
+        c.line(x, y, x + w - 1, y, L)
+    c.speckle(P, 30, only=D)
+    if gold:
+        x = 3
+        for y in range(4, T - 3):
+            x = max(2, min(T - 4, x + c.rnd.choice((0, 1, 1, 2))))
+            c.p(x, y, O); c.p(x + 1, y, Y)
+            if y % 5 == 0:
+                c.p(x + 2, y, Y); c.p(x + 2, y - 1, W)
+        for _ in range(5):
+            gx, gy = c.rnd.randint(3, T - 5), c.rnd.randint(3, T - 5)
+            c.rect(gx, gy, gx + 1, gy + 1, Y); c.p(gx, gy, W); c.p(gx + 1, gy + 1, O)
+    return c
+
+
+def bars(seed):
+    """Iron bars of a cell, dark behind."""
+    c = Canvas(seed, bg=K)
+    c.rect(0, 0, T - 1, 3, D); c.line(0, 3, T - 1, 3, P)
+    c.rect(0, T - 4, T - 1, T - 1, D); c.line(0, T - 4, T - 1, T - 4, S)
+    for x in range(3, T, 6):
+        c.rect(x, 4, x + 1, T - 5, L)
+        c.line(x + 2, 4, x + 2, T - 5, D)
+    c.rect(0, 14, T - 1, 15, S); c.line(0, 16, T - 1, 16, D)
+    return c
+
+
 def hedge(seed):
     c = Canvas(seed, bg=G)
     for _ in range(26):
@@ -932,6 +968,9 @@ def build():
         ("pietra_merli", battlement(208)),
         ("pietra_stendardo", banner(209)),
         ("siepe", hedge(210)),
+        ("roccia", cave_rock(211)),
+        ("roccia_oro", cave_rock(212, gold=True)),
+        ("sbarre", bars(213)),
     ]
 
     decor = [

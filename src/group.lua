@@ -71,7 +71,8 @@ function Group(maps,grill)
     -- large maps hold thousands of sprites: only the few that move are
     -- searched, everything else is found by its tile
     for i,element in ipairs(movers) do
-        if not element.dead and element.x == x and element.y == y then
+        if not element.dead and element.x == x and element.y == y
+          and not (element.absent and element.absent()) then
           return element
         end
     end
@@ -155,7 +156,8 @@ function Group(maps,grill)
       local arrow = group.arrow[i]
       local stopped = group.collide_any(arrow, group.collider)
       for _,item in ipairs(group.updater) do
-        if item.name ~= "water" and item.x == arrow.x and item.y == arrow.y then
+        if item.name ~= "water" and item.x == arrow.x and item.y == arrow.y
+          and not (item.absent and item.absent()) then
           if item.name == "enemy" then
             -- each enemy is hit once; a piercing arrow keeps flying
             arrow.struck = arrow.struck or {}

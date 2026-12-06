@@ -295,8 +295,8 @@ function love.update(dt)
     -- a long frame (window dragged, slow pc) must not make sprites jump tiles
     dt = math.min(dt, 1 / 30)
 
-    -- the world waits while the inventory is open
-    if boss.player.inventory.open then
+    -- the world waits while the inventory or the closing screen is open
+    if boss.player.inventory.open or boss.finale then
         return
     end
 
@@ -337,8 +337,17 @@ function love.draw()
     if show_quests then
         boss.interface.draw_quests(quests)
     end
+    -- a boss that has noticed the player shows its life at the top
+    for _, enemy in ipairs(boss.group.enemies) do
+        if enemy.boss and enemy.awake and not enemy.dead then
+            boss.interface.draw_boss(enemy.display, enemy.life / enemy.life_max, enemy.raging)
+        end
+    end
     boss.player.inventory.draw()
     boss.chat.draw()
+    if boss.finale then
+        boss.interface.draw_finale(boss.finale)
+    end
 
     if game_state == "gameover" then
         boss.interface.draw_game_over()
@@ -398,6 +407,18 @@ function love.keypressed(key)
 
     if game_state == "pause" then
         handle_pause_key(key)
+        return
+    end
+
+    -- the closing screen of the story: Return goes back to the game
+    if game_state == "game" and boss.finale then
+        if key == "return" or key == "kpenter" then boss.finale = nil end
+        return
+    end
+
+    -- a question in a dialog takes the arrows and the confirm keys
+    if game_state == "game" and boss.chat.choosing then
+        boss.chat.key(key)
         return
     end
 

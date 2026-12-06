@@ -396,7 +396,7 @@ return {
                     {dest = "street", code = "30002", coord_x = 6, coord_y = 5, dest_x = 22, dest_y = 21, id = 1},
 										{dest = "cave", code = "30004", coord_x = 14, coord_y = 1, dest_x = 34, dest_y = 6, id = 2},
 										{dest = "cave", code = "30004", coord_x = 34, coord_y = 5, dest_x = 14, dest_y = 2, id = 3},
-										{dest = "mine", code = "30005", coord_x = 33, coord_y = 0, dest_x = 5, dest_y = 5, id = 4},
+										{dest = "mine", code = "30005", coord_x = 33, coord_y = 0, dest_x = 5, dest_y = 23, id = 4},
 										{dest = "cave2", code = "30002", coord_x = 40, coord_y = 10, dest_x = 1, dest_y = 10, id = 5},
 
     			},

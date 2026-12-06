@@ -17,6 +17,10 @@ local STUN_TIME = 0.25    -- pause after being hit
 local REACT_TIME = 0.15   -- pause between reaching the player and winding up
 local FLASH_TIME = 0.15   -- seconds the sprite stays red after a hit
 
+local RAGE_STEP_TIME = 0.28 -- a boss in a rage walks faster
+
+local met = {} -- bosses that already said their intro in this session
+
 local function sign(n)
 	if n > 0 then return 1 elseif n < 0 then return -1 end
 	return 0
@@ -26,7 +30,13 @@ end
 -- @param boss table Main game context.
 -- @param properties table Entry of `enemies/<map>.lua`: `code`, `coord_x`,
 -- `coord_y` and the optional `life`, `damage`, `exp`, `money`, `sight`,
--- `leash` and `food` (code of the item it may drop).
+-- `leash` and `food` (code of the item it may drop). For the enemies of the
+-- story: `nickname` (name), `boss` (life bar on screen), `rage` (faster
+-- under half life), `intro` (lines said when it first sees the player),
+-- `outro` (lines said when defeated), `choice` (question asked after the
+-- outro: a list of `{label, flag, chat, money, items}`), `once` (flag set
+-- when defeated: it never comes back), `only_if` / `unless` (it exists only
+-- with / without that flag).
 -- @return table The enemy sprite.
 local function Enemy(boss, properties)
 	local grill = boss.grill
@@ -40,6 +50,8 @@ local function Enemy(boss, properties)
 
 	local enemy = {
 		name = "enemy",
+		boss = properties.boss,
+		display = properties.nickname or "Nemico",
 		life_max = properties.life or 30,
 		exp = properties.exp or 15,
 		money = properties.money or 0
@@ -48,6 +60,19 @@ local function Enemy(boss, properties)
 	local direction, ix, iy
 	local state, state_timer           -- "idle", "windup" or "stun"
 	local step_timer, attack_timer, flash
+	local step_time = STEP_TIME
+
+	local function quest_list() return boss.player.inventory.quest_list end
+
+	--- Tell whether the story keeps this enemy out of the map.
+	function enemy.absent()
+		if not boss.player then return false end
+		local done = quest_list().is_completed
+		if properties.only_if and not done(properties.only_if) then return true end
+		if properties.unless and done(properties.unless) then return true end
+		if properties.once and done(properties.once) then return true end
+		return false
+	end
 
 	--- Bring the enemy back to its starting tile with full life.
 	function enemy.reset()
@@ -58,6 +83,9 @@ local function Enemy(boss, properties)
 		ix, iy = enemy.x * grill.tile, enemy.y * grill.tile
 		state, state_timer = "idle", 0
 		step_timer, attack_timer, flash = 0, ATTACK_TIME, 0
+		step_time = STEP_TIME
+		enemy.awake = false -- true once it has noticed the player
+		enemy.raging = false
 	end
 	enemy.reset()
 
@@ -106,7 +134,7 @@ local function Enemy(boss, properties)
 				if not try_step(0, sign(dy)) then try_step(sign(dx), 0) end
 			end
 			-- just reached the player: react quickly instead of waiting a full step
-			if distance() == 1 then step_timer = STEP_TIME - REACT_TIME end
+			if distance() == 1 then step_timer = step_time - REACT_TIME end
 		elseif love.math.random(3) == 1 then
 			local steps = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
 			local step = steps[love.math.random(4)]
@@ -134,7 +162,15 @@ local function Enemy(boss, properties)
 			boss.player.inventory.quest_list.kill(boss.name_map)
 			-- one enemy out of three drops something to eat
 			if love.math.random(3) == 1 then boss.player.give(properties.food or "A0015") end
+			if properties.once then quest_list().set_flag(properties.once) end
+			enemy.farewell()
 			return
+		end
+
+		if properties.rage and not enemy.raging and enemy.life <= enemy.life_max / 2 then
+			enemy.raging = true
+			step_time = RAGE_STEP_TIME
+			boss.effects.text("Furia!", enemy.x, enemy.y - 1, {1, 0.4, 0.2})
 		end
 
 		-- an enemy that is already striking holds its ground, unless the blow
@@ -146,6 +182,25 @@ local function Enemy(boss, properties)
 				if not free(enemy.x + push_x, enemy.y + push_y) then break end
 				enemy.x, enemy.y = enemy.x + push_x, enemy.y + push_y
 			end
+		end
+	end
+
+	--- Last words of a defeated enemy of the story, and its question if any.
+	function enemy.farewell()
+		local choice = properties.choice
+		local function answer(index)
+			local option = choice[index]
+			if option.flag then quest_list().set_flag(option.flag) end
+			if option.money then boss.player.inventory.attr.add_money(option.money) end
+			for _,code in ipairs(option.items or {}) do boss.player.give(code) end
+			boss.chat.say(enemy.display, option.chat)
+		end
+		if choice then
+			local labels = {}
+			for _,option in ipairs(choice) do table.insert(labels, option.label) end
+			boss.chat.ask(enemy.display, properties.outro or {}, labels, answer)
+		elseif properties.outro then
+			boss.chat.say(enemy.display, properties.outro)
 		end
 	end
 
@@ -165,7 +220,20 @@ local function Enemy(boss, properties)
 
 	function enemy.update(dt)
 		flash = math.max(0, flash - dt)
+		if enemy.absent() then
+			enemy.dead = true -- leaves the map; group.respawn asks again
+			return
+		end
 		if boss.chat.activate then return end
+
+		if not enemy.awake and distance() <= sight then
+			enemy.awake = true
+			if properties.intro and not met[properties] then
+				met[properties] = true
+				boss.chat.say(enemy.display, properties.intro)
+				return
+			end
+		end
 
 		attack_timer = attack_timer + dt
 
@@ -185,11 +253,11 @@ local function Enemy(boss, properties)
 			state_timer = state_timer - dt
 			if state_timer <= 0 then
 				state = "idle"
-				step_timer = STEP_TIME -- move again right away
+				step_timer = step_time -- move again right away
 			end
 		else
 			step_timer = step_timer + dt
-			if step_timer >= STEP_TIME then
+			if step_timer >= step_time then
 				step_timer = 0
 				think()
 			end
@@ -204,6 +272,7 @@ local function Enemy(boss, properties)
 	end
 
 	function enemy.draw()
+		if enemy.absent() then return end
 		if flash > 0 then love.graphics.setColor(1, 0.3, 0.3)
 		elseif state == "windup" then love.graphics.setColor(1, 0.9, 0.35) end
 		spritesheet.draw_image(ix, iy, spritesheet.quads[properties.code][direction]["stand"][1])

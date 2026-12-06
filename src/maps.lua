@@ -33,6 +33,12 @@ function Maps(boss)
       boss.chat.show()
       return
     end
+    -- a map of the story can stay closed until something has happened
+    local lock = maps[door_prop.dest].lock
+    if lock and not boss.no_save and not boss.player.inventory.quest_list.is_completed(lock.dopo) then
+      boss.chat.say(lock.titolo or "Passaggio chiuso", lock.testo)
+      return
+    end
     local new_map = door_prop.dest ~= boss.name_map
     -- drawn maps name the place where a door leads instead of counting tiles
     local x, y = door_prop.dest_x, door_prop.dest_y
@@ -79,6 +85,7 @@ function Maps(boss)
     if level.disegno then Blueprint.expand(level) end
     maps[level.name] = Group(maps,grill)
     maps[level.name].points = level.points or {}
+    maps[level.name].lock = level.chiusa -- {dopo = flag, testo = lines}
     for i,door in ipairs(level.properties.door) do
       maps[level.name].add(Door(boss,door))
       if door.dest and maps[door.dest] == nil and not (door.dest == "null") and exists(door.dest) then
@@ -93,6 +100,11 @@ function Maps(boss)
     for i,water in ipairs(level.properties.water) do maps[level.name].add(Water(boss,water)) end
     for i,lever in ipairs(level.properties.lever) do maps[level.name].add(Lever(boss,lever,level.name)) end
     for i,chest in ipairs(level.properties.chest) do maps[level.name].add(Chest(boss,chest,level.name)) end
+    -- people added by the story live in their own optional file,
+    -- people/<map>.lua, for the same reason as the enemies
+    if love.filesystem.getInfo("people/" .. level.name .. ".lua") then
+      for i,npc in ipairs(require("people/" .. level.name)) do maps[level.name].add(Npc(boss,npc,level.name)) end
+    end
     -- enemies live in their own optional file: enemies/<map>.lua
     if love.filesystem.getInfo("enemies/" .. level.name .. ".lua") then
       for i,enemy in ipairs(require("enemies/" .. level.name)) do maps[level.name].add(Enemy(boss,enemy)) end

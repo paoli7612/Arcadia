@@ -39,6 +39,14 @@
 - enemies live in `src/enemies/<map>.lua` (one file per map, optional)
 - items (food, swords, bows) are listed in `src/items.lua`; chests give the codes in `contenent` of `src/datasheets/<map>.lua`
 
+## - Story
+"L'ombra del Corvo": who pays the bandits of the cave, and what happened to the old captain of the guards? The story has a boss in the mine, a traitor, a choice and two endings.
+- what people say and the quests they give are in `src/descriptions/<nickname>.lua`; the rules are at the top of `src/sprites/npc.lua`
+- a quest can ask to `choice` between answers: the answer is remembered as a flag, and people, enemies and quests can wait for a flag (`requires`, `only_if`, `unless`)
+- merchants sell the items listed in `shop` of their description
+- people and enemies added by the story live in `src/people/<map>.lua` and `src/enemies/<map>.lua`; a boss has `boss`, `intro`, `outro` and `once` (see `src/sprites/enemy.lua`)
+- a map can stay closed until a flag is set (`chiusa` in `src/maps/mine.lua`)
+
 ## - Drawn maps
 A map can be drawn with characters instead of listing every tile: see `src/maps/borgo.lua` for an example and `src/blueprint.lua` for the rules.
 - each character is a tile, the `legenda` says which one, using the names of `src/img/names.json`

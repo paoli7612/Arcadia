@@ -118,6 +118,95 @@ local function Interface(boss)
         set_color(colors.text)
     end
 
+    --- Draw a dialog that ends with a question and its answers.
+    -- @param title string Dialog title.
+    -- @param line string The question (last line of the dialog).
+    -- @param options table Labels of the answers.
+    -- @param selected number Index of the highlighted answer.
+    function interface.draw_choice(title, line, options, selected)
+        local font = love.graphics.getFont()
+        local margin = 24
+        local row = font:getHeight() + 8
+        local header_height = 28
+        local panel_width = grill.WIDTH - margin * 2
+        local text_width = panel_width - 36
+        local _, wrapped = font:getWrap(line or "", text_width)
+        local question_height = math.max(1, #wrapped) * font:getHeight()
+        local panel_height = header_height + 18 + question_height + 12 + #options * row + 30
+        local panel_x = margin
+        local panel_y = grill.HEIGHT - panel_height - margin
+
+        interface.draw_panel(panel_x, panel_y, panel_width, panel_height, colors.dialog, colors.border)
+        set_color(colors.dialog_header)
+        love.graphics.rectangle("fill", panel_x, panel_y, panel_width, header_height)
+        set_color(colors.border)
+        love.graphics.rectangle("line", panel_x, panel_y, panel_width, header_height)
+        set_color(colors.dialog_title)
+        love.graphics.print(title or "", panel_x + 12, panel_y + 6)
+
+        set_color(colors.dialog_text)
+        local y = panel_y + header_height + 18
+        love.graphics.printf(line or "", panel_x + 18, y, text_width, "left")
+        y = y + question_height + 12
+
+        for i, option in ipairs(options) do
+            if i == selected then
+                set_color(colors.panel_selected)
+                love.graphics.rectangle("fill", panel_x + 14, y - 3, text_width + 8, row - 2)
+                set_color(colors.dialog_title)
+                love.graphics.print("> " .. option, panel_x + 22, y)
+            else
+                set_color(colors.dialog_text)
+                love.graphics.print("  " .. option, panel_x + 22, y)
+            end
+            y = y + row
+        end
+
+        set_color(colors.muted)
+        love.graphics.print("Frecce: scegli    Spazio: conferma", panel_x + 18, y + 6)
+        set_color(colors.text)
+    end
+
+    --- Draw the name and the life of a boss at the top of the screen.
+    -- @param name string Name of the boss.
+    -- @param ratio number Life left, from 0 to 1.
+    -- @param raging boolean True when the boss is in a rage.
+    function interface.draw_boss(name, ratio, raging)
+        local font = love.graphics.getFont()
+        local width, height = 420, 14
+        local x = (grill.WIDTH - width) / 2
+        local y = 30
+        love.graphics.setColor(0, 0, 0, 0.75)
+        love.graphics.rectangle("fill", x - 8, y - 22, width + 16, height + 30)
+        set_color(colors.dialog_title)
+        love.graphics.print(name, x + (width - font:getWidth(name)) / 2, y - 19)
+        love.graphics.setColor(0.25, 0.05, 0.05)
+        love.graphics.rectangle("fill", x, y, width, height)
+        if raging then love.graphics.setColor(1, 0.45, 0.1) else love.graphics.setColor(0.85, 0.12, 0.12) end
+        love.graphics.rectangle("fill", x, y, width * math.max(0, math.min(1, ratio)), height)
+        set_color(colors.border)
+        love.graphics.rectangle("line", x, y, width, height)
+        set_color(colors.text)
+    end
+
+    --- Draw the closing screen of the story.
+    -- @param finale table `{title = string, lines = {string, ...}}`.
+    function interface.draw_finale(finale)
+        love.graphics.setColor(0, 0, 0, 0.88)
+        love.graphics.rectangle("fill", 0, 0, grill.WIDTH, grill.HEIGHT)
+        local font = love.graphics.getFont()
+        local line = font:getHeight() + 10
+        local y = grill.HEIGHT / 2 - (#finale.lines * line) / 2 - 70
+        interface.draw_centered_text(finale.title, 0, y, grill.WIDTH, 2.4, colors.dialog_title)
+        y = y + 80
+        for _, text in ipairs(finale.lines) do
+            interface.draw_centered_text(text, 0, y, grill.WIDTH, 1, colors.dialog_text)
+            y = y + line
+        end
+        interface.draw_centered_text("Invio per continuare a esplorare", 0, y + 30, grill.WIDTH, 1, colors.muted)
+        set_color(colors.text)
+    end
+
     --- Draw the icon of an item at a pixel position.
     local function draw_icon(item, x, y)
         local sheet = boss.images[item.sheet]
