@@ -34,6 +34,13 @@
 -- * `{porta = "name", dest = "map", arrivo = "point"}`: a door that leads to
 --   the point of that name in another map (or `dest_x`, `dest_y`);
 -- * `{"ground", punto = "name"}`: a named point, where doors arrive;
+-- * `{muro = "scuola"}`: a wall that picks by itself its piece (corner,
+--   side, top...) looking at the walls around it; with `finestra = true`
+--   the piece has a window. The sets of pieces are in WALLS below;
+-- * `{tile = "targa", testi = {{"Aula 1A"}, {"Bagni", "Secondo rigo"}}}`:
+--   one symbol for many cartels; each one, in reading order (left to right,
+--   then top to bottom), takes the next list of lines: the first is its
+--   title;
 -- * `{nemico = {code = , life = , damage = , ...}}`: an enemy;
 -- * any other field (`text`, `nickname`, `allow_x`, `datasheet`, ...) is
 --   passed to the sprite as it is.
@@ -58,8 +65,24 @@ local FACADES = {
   pietra = {"pietra", "pietra_finestra_gotica"}
 }
 
+-- sets of pieces for the walls drawn with `muro`: the stone walls of the
+-- old maps of the Marie Curie school
+local WALLS = {
+  scuola = {
+    alto = "00013", basso = "00014", sinistra = "00009", destra = "00010",
+    alto_sx = "00011", alto_dx = "00012", basso_sx = "00015", basso_dx = "00016",
+    finestra = {
+      alto = "scuola_finestra_alto", basso = "scuola_finestra_basso",
+      sinistra = "scuola_finestra_sinistra", destra = "scuola_finestra_destra"
+    }
+  }
+}
+
 -- words of a legend entry that are orders for this module, not sprite data
-local RESERVED = {tile = true, sotto = true, casa = true, porta = true, punto = true, nemico = true}
+local RESERVED = {
+  tile = true, sotto = true, casa = true, porta = true, punto = true, nemico = true,
+  muro = true, finestra = true, testi = true
+}
 
 local names
 
@@ -86,6 +109,7 @@ local function expand(level)
     cartel = {}, water = {}, lever = {}, chest = {}, enemy = {}
   }
   local points = {}
+  local read = {} -- how many texts of `testi` each symbol has used
   local used = {} -- cells already drawn by a big object or a house
 
   local function fail(message, x, y)
@@ -152,6 +176,41 @@ local function expand(level)
     return entry, char
   end
 
+  --- Tell whether a cell holds a wall (or a door, or a tile drawn on walls).
+  local function walled(x, y)
+    local char = symbol(x, y)
+    local entry = legend[char]
+    if char == " " or not entry then return false end
+    if entry.muro or entry.porta then return true end
+    if entry.tile then
+      local name = entry.tile
+      local code = names[name] or names[name .. "_0_0"] or (tostring(name):match("^%d%d%d%d%d$") and name)
+      -- the plaques with the names of the rooms hang on the walls
+      return code ~= nil and (code:sub(1, 1) == "0" or tostring(name):match("^targa") ~= nil)
+    end
+    return false
+  end
+
+  --- The piece of a `muro` wall that fits among its neighbours.
+  local function wall_piece(entry, x, y)
+    local set = WALLS[entry.muro]
+    if not set then fail("muro sconosciuto: '" .. tostring(entry.muro) .. "'", x, y) end
+    local left, right = walled(x - 1, y), walled(x + 1, y)
+    local up, down = walled(x, y - 1), walled(x, y + 1)
+    local piece
+    if (left or right) and (up or down) and not (left and right) and not (up and down) then
+      piece = (down and "alto_" or "basso_") .. (right and "sx" or "dx")
+    elseif left or right or not (up or down) then
+      -- a wall with nothing above is the top edge of the building
+      piece = (symbol(x, y - 1) == " ") and "alto" or "basso"
+    else
+      -- a side wall; the walls inside the building look like the right side
+      piece = (symbol(x - 1, y) == " ") and "sinistra" or "destra"
+    end
+    if entry.finestra and set.finestra[piece] then return set.finestra[piece] end
+    return set[piece]
+  end
+
   --- Draw the house whose top left corner is at (x, y).
   local function house(char, entry, x, y)
     local w = 0
@@ -215,6 +274,8 @@ local function expand(level)
           house(char, entry, x, y)
         elseif entry.porta then
           place(entry.porta, x, y, entry)
+        elseif entry.muro then
+          place(wall_piece(entry, x, y), x, y, entry)
         elseif entry.nemico then
           ground(entry, x, y)
           local enemy = {coord_x = x, coord_y = y}
@@ -227,12 +288,25 @@ local function expand(level)
           else
             local kind = KIND[code_of(entry.tile, x, y):sub(1, 1)]
             if not OPAQUE[kind] then ground(entry, x, y) end
-            place(entry.tile, x, y, entry)
+            local extra = entry
+            if entry.testi then
+              read[char] = (read[char] or 0) + 1
+              local lines = entry.testi[read[char]]
+              if not lines then fail("il simbolo '" .. char .. "' ha piu' caselle che `testi`", x, y) end
+              extra = {title = lines[1], text = lines}
+            end
+            place(entry.tile, x, y, extra)
           end
         else
           fail("la voce '" .. char .. "' della legenda non dice cosa disegnare", x, y)
         end
       end
+    end
+  end
+
+  for char,entry in pairs(legend) do
+    if entry.testi and (read[char] or 0) < #entry.testi then
+      fail("il simbolo '" .. char .. "' ha meno caselle che `testi`")
     end
   end
 

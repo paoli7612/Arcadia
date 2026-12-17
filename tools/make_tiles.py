@@ -24,9 +24,10 @@ IMG = os.path.join(ROOT, "src", "img")
 MARKER = '"_": "medioevo - generate da tools/make_tiles.py"'
 
 # size of the hand drawn part of each sheet, in pixels: (width, height)
-BASE = {"floor": (416, 640), "wall": (512, 384), "decor": (224, 512), "door": (224, 128)}
+BASE = {"floor": (416, 640), "wall": (512, 384), "decor": (224, 512), "door": (224, 128),
+        "cartel": (128, 96)}
 # first free code of each sheet
-FIRST = {"floor": 10195, "wall": 74, "decor": 20063, "door": 30008}
+FIRST = {"floor": 10195, "wall": 74, "decor": 20063, "door": 30008, "cartel": 50011}
 
 # the palette of the original sheets (DawnBringer 16)
 K = (20, 12, 28, 255)      # black
@@ -916,6 +917,426 @@ def anvil(seed):
     return c.outline()
 
 
+# ---------------------------------------------------------------- school
+# Tiles of the Marie Curie school. They use the same palette and, for the
+# walls, the old stone pieces of the sheet as background.
+
+def old(kind, code):
+    """A copy of a hand drawn tile of the original sheets."""
+    with open(os.path.join(IMG, kind + ".json"), encoding="utf-8") as handle:
+        text = handle.read()
+    if MARKER in text:
+        text = text[:text.index(MARKER)].rstrip().rstrip(",") + "}"
+    spot = None
+    for line in text.splitlines():
+        if line.strip().startswith('"%s"' % code):
+            spot = json.loads("{" + line.strip().rstrip(",") + "}")[code]
+    sheet = Image.open(os.path.join(IMG, kind + ".png")).convert("RGBA")
+    c = Canvas(0)
+    c.im.paste(sheet.crop((spot["x"] * T, spot["y"] * T, spot["x"] * T + T, spot["y"] * T + T)), (0, 0))
+    return c
+
+
+def school_window(seed, code, vertical=False):
+    """A wall piece of the school with a window in the middle."""
+    c = old("wall", code)
+    if vertical:
+        c.rect(10, 5, 21, 26, P)
+        c.rect(11, 6, 20, 25, C)
+        c.line(15, 6, 15, 25, L); c.line(11, 15, 20, 15, L)
+        c.line(12, 7, 12, 12, W); c.line(17, 17, 17, 20, W)
+    else:
+        c.rect(5, 8, 26, 22, P)
+        c.rect(6, 9, 25, 21, C)
+        c.line(15, 9, 15, 21, L); c.line(16, 9, 16, 21, L); c.line(6, 15, 25, 15, L)
+        c.line(8, 10, 11, 10, W); c.line(8, 11, 9, 11, W); c.line(19, 17, 22, 17, W)
+        c.rect(5, 22, 26, 23, L)
+    return c
+
+
+def blackboard(seed):
+    """The green board of a classroom, two pieces on a wall."""
+    c = Canvas(seed, 64, 32)
+    left, right = old("wall", "00014"), old("wall", "00014")
+    c.im.paste(left.im, (0, 0)); c.im.paste(right.im, (32, 0))
+    c.rect(3, 4, 60, 25, B)
+    c.rect(4, 5, 59, 24, P)
+    c.rect(5, 6, 58, 23, G)
+    c.speckle(g, 30, only=G, box=(5, 6, 58, 23))
+    # a sum and a sketch in chalk
+    for x, y in ((9, 10), (10, 9), (10, 10), (10, 11), (11, 10)):
+        c.p(x, y, W)
+    c.line(14, 10, 22, 10, W); c.line(14, 13, 18, 13, W)
+    c.line(26, 9, 26, 15, W); c.line(26, 15, 33, 15, W); c.line(27, 14, 32, 9, W)
+    c.line(40, 10, 52, 10, W); c.line(40, 13, 49, 13, W); c.line(40, 16, 54, 16, W)
+    c.rect(4, 25, 59, 27, O); c.line(4, 27, 59, 27, B)
+    c.rect(12, 25, 14, 25, W); c.rect(44, 25, 47, 25, Y)
+    return c
+
+
+def notice_board(seed):
+    """Cork board with sheets pinned on, on a corridor wall."""
+    c = old("wall", "00014")
+    c.rect(3, 6, 28, 24, B)
+    c.rect(4, 7, 27, 23, O)
+    c.speckle(B, 20, only=O, box=(4, 7, 27, 23))
+    for x, y, w, h, col in ((6, 9, 6, 7, W), (14, 8, 6, 8, Y), (22, 10, 4, 6, W), (8, 17, 7, 5, C), (18, 17, 7, 5, W)):
+        c.rect(x, y, x + w, y + h, col)
+        c.p(x + w // 2, y, R)
+    return c
+
+
+def school_stairs(seed, up):
+    """Steps of the old stairs with an arrow: they lead to another floor."""
+    c = Canvas(seed, bg=D)
+    for i in range(5):
+        y = 2 + i * 6
+        shade = (L, L, S, S, D)[i] if up else (D, S, S, L, L)[i]
+        c.rect(2, y, 29, y + 4, shade)
+        c.line(2, y, 29, y, C if i % 2 == 0 else W)
+        c.line(2, y + 5, 29, y + 5, P)
+    c.rect(0, 0, 1, 31, P); c.rect(30, 0, 31, 31, P)
+    tip, base = (6, 24) if up else (25, 7)
+    step = 1 if up else -1
+    for i in range(6):
+        c.line(16 - i, tip + i * step, 16 + i, tip + i * step, Y)
+    c.rect(14, min(tip, base) + (6 if up else 0), 18, max(tip, base) - (0 if up else 6), Y)
+    return c
+
+
+def glass_door(seed):
+    c = Canvas(seed, bg=L)
+    c.rect(0, 0, 31, 31, D)
+    c.rect(2, 2, 29, 31, L)
+    for x0 in (4, 17):
+        c.rect(x0, 4, x0 + 10, 31, P)
+        c.rect(x0 + 1, 5, x0 + 9, 31, C)
+        c.line(x0 + 2, 6, x0 + 2, 14, W); c.line(x0 + 3, 6, x0 + 3, 9, W)
+    c.rect(13, 16, 14, 20, S); c.rect(17, 16, 18, 20, S)
+    c.rect(4, 2, 27, 3, U)
+    return c
+
+
+def gym_floor(seed, line=None):
+    c = Canvas(seed, bg=O)
+    for y in range(0, T, 4):
+        c.line(0, y + 3, T - 1, y + 3, B)
+        c.line(0, y, T - 1, y, (O, Y)[(y // 4) % 2])
+        if (y // 4) % 3 == 1:
+            c.p(c.rnd.randint(2, 29), y + 1, B)
+        for _ in range(3):
+            c.p(c.rnd.randint(0, 31), y + c.rnd.randint(1, 2), F)
+    if line == "o":
+        c.rect(0, 14, T - 1, 16, W)
+    elif line == "v":
+        c.rect(14, 0, 16, T - 1, W)
+    elif line == "c":
+        c.rect(0, 14, T - 1, 16, W); c.rect(14, 0, 16, T - 1, W)
+    return c
+
+
+def bathroom_tiles(seed):
+    c = Canvas(seed, bg=W)
+    for i in range(0, T, 8):
+        c.line(i, 0, i, T - 1, L)
+        c.line(0, i, T - 1, i, L)
+    c.speckle(C, 6, only=W)
+    return c
+
+
+def school_parquet(seed):
+    """Wooden strips laid in a chessboard of squares."""
+    c = Canvas(seed, bg=O)
+    for qy in (0, 16):
+        for qx in (0, 16):
+            vertical = (qx + qy) % 32 == 0
+            for n in range(4):
+                a = n * 4
+                for t in range(16):
+                    x, y = (qx + a + 3, qy + t) if vertical else (qx + t, qy + a + 3)
+                    c.p(x, y, B)
+                    if t % 5 == 1:
+                        x, y = (qx + a + 1, qy + t) if vertical else (qx + t, qy + a + 1)
+                        c.p(x, y, Y)
+    return c
+
+
+def linoleum(seed):
+    c = Canvas(seed, bg=S)
+    c.speckle(L, 40); c.speckle(D, 18)
+    c.line(0, 0, T - 1, 0, D); c.line(0, 0, 0, T - 1, D)
+    return c
+
+
+def desk(seed):
+    """A student desk with its chair below: the student looks north."""
+    c = Canvas(seed)
+    c.rect(4, 3, 27, 14, O)
+    c.line(4, 3, 27, 3, Y); c.line(4, 14, 27, 14, B)
+    c.rect(5, 15, 6, 17, D); c.rect(25, 15, 26, 17, D)
+    c.rect(8, 6, 14, 10, W); c.line(9, 7, 13, 7, S); c.line(9, 9, 12, 9, S)
+    c.line(18, 7, 23, 11, U)
+    c.rect(10, 19, 21, 25, B)
+    c.rect(10, 26, 21, 28, P); c.line(10, 19, 21, 19, O)
+    c.rect(11, 29, 12, 30, D); c.rect(19, 29, 20, 30, D)
+    return c.outline()
+
+
+def teacher_desk(seed):
+    c = Canvas(seed, 64, 32)
+    c.rect(3, 6, 60, 22, B)
+    c.rect(3, 6, 60, 19, O)
+    c.line(3, 6, 60, 6, Y); c.line(3, 19, 60, 19, B)
+    c.rect(5, 22, 7, 27, P); c.rect(56, 22, 58, 27, P)
+    c.rect(36, 20, 52, 26, B); c.rect(42, 23, 46, 23, Y)
+    c.rect(9, 9, 18, 16, W); c.line(10, 11, 16, 11, S); c.line(10, 13, 15, 13, S)
+    c.rect(22, 9, 31, 15, R); c.line(26, 9, 26, 15, P)
+    c.rect(48, 8, 53, 13, U); c.rect(49, 9, 52, 12, C)
+    c.rect(26, 26, 37, 30, B); c.line(26, 26, 37, 26, O)
+    return c.outline()
+
+
+def computer(seed):
+    c = Canvas(seed)
+    c.rect(2, 12, 29, 25, L)
+    c.line(2, 12, 29, 12, W); c.line(2, 25, 29, 25, S)
+    c.rect(8, 2, 23, 13, D)
+    c.rect(9, 3, 22, 11, N)
+    c.rect(10, 4, 21, 10, U); c.line(11, 5, 17, 5, C); c.line(11, 7, 15, 7, C)
+    c.rect(14, 13, 17, 15, D)
+    c.rect(7, 17, 22, 21, W); c.speckle(S, 12, only=W, box=(7, 17, 22, 21))
+    c.rect(24, 18, 26, 21, W)
+    c.rect(4, 26, 5, 29, S); c.rect(26, 26, 27, 29, S)
+    return c.outline()
+
+
+def lockers(seed):
+    c = Canvas(seed)
+    c.rect(2, 1, 29, 30, N)
+    for x in (2, 16):
+        c.rect(x + 1, 2, x + 13, 29, U)
+        c.line(x + 1, 2, x + 13, 2, C)
+        for y in (5, 7, 9):
+            c.line(x + 4, y, x + 10, y, N)
+        c.rect(x + 11, 15, x + 12, 18, Y)
+    c.line(2, 30, 29, 30, K)
+    return c.outline()
+
+
+def vending(seed):
+    c = Canvas(seed)
+    c.rect(3, 1, 28, 30, R)
+    c.line(3, 1, 28, 1, F)
+    c.rect(5, 4, 20, 24, K)
+    for y in (6, 12, 18):
+        for x in (7, 11, 15):
+            c.rect(x, y, x + 2, y + 3, (Y, C, O, W, g)[(x + y) % 5])
+        c.line(5, y + 4, 20, y + 4, D)
+    c.rect(22, 5, 26, 12, D); c.rect(23, 6, 25, 8, C)
+    c.rect(23, 14, 25, 15, Y)
+    c.rect(6, 26, 19, 28, D)
+    c.line(28, 2, 28, 30, P)
+    return c.outline()
+
+
+def sink(seed):
+    c = Canvas(seed)
+    c.rect(3, 4, 28, 20, W)
+    c.line(3, 20, 28, 20, L)
+    c.oval(8, 7, 23, 18, L)
+    c.oval(9, 8, 22, 17, C)
+    c.p(15, 13, N); c.p(16, 13, N)
+    c.rect(14, 2, 17, 6, S); c.p(15, 7, C)
+    c.rect(4, 21, 27, 23, L)
+    return c.outline()
+
+
+def toilet(seed):
+    c = Canvas(seed)
+    c.rect(8, 2, 23, 9, W); c.line(8, 9, 23, 9, L)
+    c.rect(19, 4, 21, 5, S)
+    c.oval(7, 10, 24, 28, W)
+    c.oval(10, 13, 21, 25, L)
+    c.oval(11, 14, 20, 23, C)
+    return c.outline()
+
+
+def lab_bench(seed):
+    c = Canvas(seed)
+    c.rect(1, 8, 30, 25, D)
+    c.line(1, 8, 30, 8, L); c.line(1, 25, 30, 25, K)
+    c.rect(4, 11, 13, 19, S); c.rect(5, 12, 12, 18, N)
+    c.rect(8, 9, 9, 11, L)
+    # flask and test tubes
+    c.poly([(20, 10), (22, 10), (22, 14), (26, 21), (16, 21), (20, 14)], W)
+    c.poly([(18, 17), (24, 17), (26, 21), (16, 21)], g)
+    for x, col in ((26, R), (28, U)):
+        c.rect(x, 11, x + 1, 17, W); c.rect(x, 14, x + 1, 17, col)
+    c.rect(3, 26, 5, 30, S); c.rect(26, 26, 28, 30, S)
+    return c.outline()
+
+
+def microscope(seed):
+    c = Canvas(seed)
+    c.rect(2, 10, 29, 25, D)
+    c.line(2, 10, 29, 10, L)
+    c.rect(9, 20, 22, 23, K)
+    c.rect(18, 6, 21, 20, L)
+    c.line(13, 3, 20, 10, W, 3)
+    c.rect(11, 15, 17, 16, S)
+    c.rect(12, 2, 15, 4, D)
+    c.rect(3, 26, 5, 30, S); c.rect(26, 26, 28, 30, S)
+    return c.outline()
+
+
+def skeleton(seed):
+    c = Canvas(seed)
+    c.rect(15, 25, 16, 28, S); c.rect(10, 28, 21, 30, D)
+    c.oval(12, 1, 19, 8, W)
+    c.p(14, 4, K); c.p(17, 4, K); c.line(14, 7, 17, 7, L)
+    c.line(15, 9, 15, 20, W, 2)
+    for y in (11, 13, 15):
+        c.line(11, y, 20, y, W)
+    c.line(11, 10, 8, 18, W); c.line(20, 10, 23, 18, W)
+    c.line(12, 20, 19, 20, W)
+    c.line(13, 21, 12, 27, W); c.line(18, 21, 19, 27, W)
+    return c.outline()
+
+
+def bookcase(seed):
+    c = Canvas(seed)
+    c.rect(2, 1, 29, 30, B)
+    for y in (3, 11, 19):
+        x = 4
+        while x < 27:
+            w = c.rnd.choice([2, 2, 3])
+            h = c.rnd.choice([5, 6, 6])
+            c.rect(x, y + 7 - h, x + w - 1, y + 6, c.rnd.choice([R, U, G, Y, N, W, O]))
+            x += w + (1 if c.rnd.random() < 0.3 else 0)
+        c.rect(3, y + 7, 28, y + 7, P)
+    c.line(2, 1, 29, 1, O)
+    return c.outline()
+
+
+def seat(seed):
+    """A seat of the aula magna, seen from behind (the public looks north)."""
+    c = Canvas(seed)
+    c.rect(5, 6, 26, 17, R)
+    c.line(5, 6, 26, 6, F)
+    c.rect(5, 18, 26, 25, P)
+    c.rect(7, 19, 24, 24, R)
+    c.rect(3, 10, 5, 24, D); c.rect(26, 10, 28, 24, D)
+    return c.outline()
+
+
+def lectern(seed):
+    c = Canvas(seed)
+    c.poly([(6, 6), (25, 6), (23, 26), (8, 26)], O)
+    c.line(6, 6, 25, 6, Y); c.line(8, 26, 23, 26, B)
+    c.rect(13, 12, 18, 20, Y); c.rect(14, 13, 17, 19, U)
+    c.line(15, 2, 15, 6, D); c.rect(14, 1, 16, 2, K)
+    return c.outline()
+
+
+def hoop(seed):
+    """A basket on the wall of the gym, seen from above."""
+    c = Canvas(seed)
+    c.rect(3, 1, 28, 9, W); c.rect(11, 3, 20, 8, R); c.rect(12, 4, 19, 7, W)
+    c.rect(15, 9, 16, 12, S)
+    c.oval(9, 12, 22, 24, O)
+    c.oval(11, 14, 20, 22, CLEAR)
+    for x in (12, 15, 18):
+        c.line(x, 15, x + 1, 22, W)
+    return c.outline()
+
+
+def mat(seed):
+    c = Canvas(seed)
+    c.rect(1, 2, 30, 29, U)
+    c.line(1, 2, 30, 2, C); c.line(1, 29, 30, 29, N)
+    c.line(15, 3, 15, 28, N)
+    return c.outline()
+
+
+def ball(seed):
+    c = Canvas(seed)
+    c.oval(10, 10, 21, 21, O)
+    c.line(10, 15, 21, 15, P); c.line(15, 10, 15, 21, P)
+    c.p(12, 12, Y)
+    return c.outline()
+
+
+def copier(seed):
+    c = Canvas(seed)
+    c.rect(3, 4, 28, 28, L)
+    c.rect(3, 4, 28, 12, W)
+    c.rect(6, 6, 25, 10, C)
+    c.rect(5, 15, 26, 18, S)
+    c.rect(20, 21, 25, 23, g); c.rect(6, 21, 9, 23, R)
+    c.line(3, 28, 28, 28, D)
+    return c.outline()
+
+
+def table(seed):
+    c = Canvas(seed)
+    c.rect(1, 4, 30, 22, O)
+    c.line(1, 4, 30, 4, Y); c.line(1, 22, 30, 22, B)
+    c.rect(2, 23, 4, 28, B); c.rect(27, 23, 29, 28, B)
+    c.rect(7, 8, 13, 14, W); c.rect(19, 10, 24, 12, U)
+    return c.outline()
+
+
+def printer_desk(seed):
+    """Desk of the secretary: papers, phone and a lamp."""
+    c = Canvas(seed)
+    c.rect(1, 6, 30, 22, O)
+    c.line(1, 6, 30, 6, Y); c.line(1, 22, 30, 22, B)
+    c.rect(4, 9, 12, 18, W); c.rect(6, 11, 14, 20, W); c.line(7, 13, 12, 13, S)
+    c.rect(18, 9, 25, 14, K); c.rect(19, 10, 21, 11, S)
+    c.line(26, 16, 28, 9, D); c.rect(25, 8, 29, 9, Y)
+    c.rect(2, 23, 4, 28, B); c.rect(27, 23, 29, 28, B)
+    return c.outline()
+
+
+def elevator(seed):
+    c = old("wall", "00014")
+    c.rect(5, 3, 26, 31, D)
+    c.rect(6, 4, 25, 31, L)
+    c.line(15, 4, 15, 31, S); c.line(16, 4, 16, 31, D)
+    c.rect(11, 5, 20, 7, K); c.p(14, 6, R); c.p(17, 6, Y)
+    c.rect(27, 14, 29, 18, S); c.p(28, 15, Y); c.p(28, 17, Y)
+    return c
+
+
+def clock(seed):
+    c = old("wall", "00014")
+    c.oval(8, 6, 23, 21, P)
+    c.oval(9, 7, 22, 20, W)
+    c.line(15, 13, 15, 9, K); c.line(15, 13, 19, 13, K)
+    for x, y in ((15, 8), (21, 13), (15, 19), (10, 13)):
+        c.p(x, y, S)
+    return c
+
+
+def plaque(seed, code):
+    """The name of a room on its wall: a cartel, so it can be read."""
+    c = old("wall", code)
+    c.rect(7, 9, 24, 20, P)
+    c.rect(8, 10, 23, 19, W)
+    c.rect(8, 10, 23, 11, U)
+    c.line(10, 14, 21, 14, S); c.line(10, 17, 18, 17, S)
+    return c
+
+
+def plant_tall(seed):
+    c = Canvas(seed)
+    c.rect(10, 21, 21, 29, B); c.line(10, 21, 21, 21, O)
+    for x, y, r in ((15, 12, 6), (10, 14, 4), (21, 14, 4), (15, 6, 4)):
+        c.blob(x, y, r, G)
+    c.speckle(g, 30, only=G)
+    return c.outline()
+
+
 # ------------------------------------------------------------- catalogue
 
 def build():
@@ -942,6 +1363,14 @@ def build():
         ("ponte_pietra_basso", stone_bridge(19, False, first=False)),
         ("ponte_pietra_sinistra", stone_bridge(20, True, last=False)),
         ("ponte_pietra_destra", stone_bridge(21, True, first=False)),
+        # school
+        ("palestra", gym_floor(22)),
+        ("palestra_riga_orizzontale", gym_floor(23, "o")),
+        ("palestra_riga_verticale", gym_floor(24, "v")),
+        ("palestra_incrocio", gym_floor(25, "c")),
+        ("piastrelle_bagno", bathroom_tiles(26)),
+        ("linoleum", linoleum(27)),
+        ("parquet_aula", school_parquet(28)),
     ]
 
     wall = []
@@ -971,6 +1400,15 @@ def build():
         ("roccia", cave_rock(211)),
         ("roccia_oro", cave_rock(212, gold=True)),
         ("sbarre", bars(213)),
+        # school: windows on the stone walls, boards, lift and clock
+        ("scuola_finestra_alto", school_window(214, "00013")),
+        ("scuola_finestra_basso", school_window(215, "00014")),
+        ("scuola_finestra_sinistra", school_window(216, "00009", vertical=True)),
+        ("scuola_finestra_destra", school_window(217, "00010", vertical=True)),
+        ("lavagna", blackboard(218)),
+        ("bacheca", notice_board(219)),
+        ("ascensore", elevator(220)),
+        ("orologio", clock(221)),
     ]
 
     decor = [
@@ -1002,6 +1440,27 @@ def build():
         ("ceppo", stump(326)),
         ("zucche", pumpkins(327)),
         ("incudine", anvil(328)),
+        # school
+        ("banco", desk(329)),
+        ("cattedra", teacher_desk(330)),
+        ("computer", computer(331)),
+        ("armadietti", lockers(332)),
+        ("macchinetta", vending(333)),
+        ("lavandino", sink(334)),
+        ("water_bagno", toilet(335)),
+        ("bancone_laboratorio", lab_bench(336)),
+        ("microscopio", microscope(337)),
+        ("scheletro", skeleton(338)),
+        ("scaffale", bookcase(339)),
+        ("poltroncina", seat(340)),
+        ("leggio", lectern(341)),
+        ("canestro", hoop(342)),
+        ("materassino", mat(343)),
+        ("pallone", ball(344)),
+        ("fotocopiatrice", copier(345)),
+        ("tavolo", table(346)),
+        ("scrivania", printer_desk(347)),
+        ("pianta_alta", plant_tall(348)),
     ]
 
     door = [
@@ -1011,8 +1470,16 @@ def build():
         ("porta_graticcio", house_door(404, plaster(404, W, L, timber=True, cross=False))),
         ("porta_pietra", house_door(405, stone_wall(405))),
         ("portone_castello", castle_gate(406)),
+        ("scale_su", school_stairs(407, True)),
+        ("scale_giu", school_stairs(408, False)),
+        ("porta_vetro", glass_door(409)),
     ]
-    return {"floor": floor, "wall": wall, "decor": decor, "door": door}
+    cartel = [
+        ("targa", plaque(501, "00014")),
+        ("targa_lato", plaque(502, "00010")),
+        ("targa_alto", plaque(503, "00013")),
+    ]
+    return {"floor": floor, "wall": wall, "decor": decor, "door": door, "cartel": cartel}
 
 
 # --------------------------------------------------------------- packing

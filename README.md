@@ -57,6 +57,18 @@ A map can be drawn with characters instead of listing every tile: see `src/maps/
 
 ![drawn map](doc/borgo_prova.png)
 
+## - The Marie Curie school
+The Marie Curie school of Pergine Valsugana is a U on three floors: `src/maps/curie_piano0.lua` (ground floor), `curie_piano1.lua` and `curie_piano2.lua`. The door at the top of `spawn` leads to its entrance.
+- the ground floor has the atrium with the entrance, secretary, head teacher, teachers' room, aula magna, library, science lab, gym with changing rooms and the courtyard garden; the upper floors have the classrooms, the computer, language, physics, chemistry and biology labs, the drawing and video rooms
+- four staircases (two in the atrium, one at the top of each arm) join the floors; the plaques on the walls say the name of each room (press q)
+- the people of the school talk: their lines are in `src/descriptions/curie_*.lua`
+- the floors are written by `python tools/make_curie.py`: change the rooms there and run it again, or change the drawing by hand
+- in a drawn map `{muro = "scuola"}` draws a wall that chooses by itself corners and sides, `finestra = true` adds windows, and one symbol with `testi` gives a different text to every cartel (see `src/blueprint.lua`)
+- `prova_mappa.bat curie_piano1` opens a floor directly
+- the old maps `curie2-0` ... `curie7-0` are still in `src/maps`, but no door leads to them any more
+
+![Marie Curie, ground floor](doc/curie_piano0.png)
+
 ## SCREEN
 <a href="screen"> Screen Folder </a>
 

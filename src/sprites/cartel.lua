@@ -15,8 +15,10 @@ function Cartel(boss,properties)
 	end
 
 	function cartel.touch()
-		boss.chat.write("Cartello",{properties.text})
-		boss.chat.show()
+		-- `text` is one line or a list of lines; `title` is optional
+		local text = properties.text
+		if type(text) ~= "table" then text = {text} end
+		boss.chat.say(properties.title or "Cartello", text)
 	end
 
 	return cartel
